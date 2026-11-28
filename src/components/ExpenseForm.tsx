@@ -179,8 +179,32 @@ export function ExpenseForm({
           </>
         )}
         {payday !== DEFAULT_PAYDAY && coveringPaycheck() !== null && (
-          <p className="field-hint due-paycheck">Last set-aside on {coveringPaycheck()}</p>
+          <p className="field-hint due-paycheck">
+            {draft.payment === 'fromPaycheck' ? 'Paid from the paycheck of' : 'Last set-aside on'} {coveringPaycheck()}
+          </p>
         )}
+      </fieldset>
+
+      <fieldset className="field field--wide payment-field">
+        <legend>How do you pay for it?</legend>
+        <div className="choice-toggle">
+          {(['ahead', 'fromPaycheck'] as const).map((payment) => (
+            <label key={payment} className="choice">
+              <input
+                type="radio"
+                name={fieldId('payment')}
+                checked={draft.payment === payment}
+                onChange={() => setField('payment', payment)}
+              />
+              <span>{payment === 'ahead' ? 'Save ahead' : 'Pay from that paycheck'}</span>
+            </label>
+          ))}
+        </div>
+        <p className="field-hint">
+          {draft.payment === 'ahead'
+            ? 'BudgetFlow spreads it over your paychecks until it is due.'
+            : "Not saved for: it comes out of that paycheck's pay and leaves your plan as it is."}
+        </p>
       </fieldset>
 
       {previewFor !== undefined && paycheckLabel !== undefined && (
@@ -189,6 +213,7 @@ export function ExpenseForm({
             preview={preview}
             paycheckLabel={paycheckLabel}
             unit={payday === DEFAULT_PAYDAY ? 'month' : 'paycheck'}
+            fromPaycheck={draft.payment === 'fromPaycheck'}
           />
         </div>
       )}

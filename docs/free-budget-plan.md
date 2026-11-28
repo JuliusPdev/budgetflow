@@ -63,7 +63,7 @@ changes become version 10.
    plan), fixed costs, paid-from-paycheck expenses in that paycheck, total
    load, free (when pay is known; a logged paycheck's real amount wins). Tests
    with made-up numbers.
-2. **Pay-from-paycheck expenses:** the expense form option; the planner skips
+2. **Pay-from-paycheck expenses** (built 2026-11-28): the expense form option; the planner skips
    these expenses (they never enter `planSetAside` or the pot sharing); they
    show in the timeline as plain money going out on their day.
 3. **Settings:** usual pay + the fixed-costs list (add, edit, delete).

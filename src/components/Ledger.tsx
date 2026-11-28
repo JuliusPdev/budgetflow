@@ -7,7 +7,7 @@ import { buildColumns } from '../engine/columns';
 import { addMonths } from '../engine/months';
 import { fillByDeadline, type FilledLine } from '../engine/setAsideProgress';
 import { buildTimeline, type DoneMark, type TimelineRow } from '../engine/timeline';
-import type { Cents, Day, Envelope, Month } from '../engine/types';
+import type { Cents, Day, Envelope, Expense, Month } from '../engine/types';
 import { formatDayShort, formatEuros, formatMonthLong, formatMonthShort, formatPeriod } from '../utils/format';
 
 // Two arrangements of the same plan. They only lay numbers out differently —
@@ -30,6 +30,8 @@ interface LedgerProps {
   setAsideSoFarCents?: Cents;
   /** When the next paycheck was expected, while you're waiting for it: the current one runs until today. */
   lateSince?: Day;
+  /** Expenses paid straight from a paycheck: shown as plain money going out. */
+  fromPay?: Expense[];
 }
 
 /** "next one due today" / "next one 1 day late" / "next one 3 days late". */
@@ -84,6 +86,7 @@ function dayKey(event: TimelineRow['event']): string | null {
     case 'month-start':
       return null;
     case 'bill':
+    case 'from-pay':
       return event.date ?? 'any day';
     case 'done':
       return event.mark.date;
@@ -143,11 +146,11 @@ function GutterLabel({ month, isFirst }: { month: Month; isFirst: boolean }) {
  * names in the left margin where each month begins, and a band per paycheck
  * beside them. The band of the paycheck you're living on is green.
  */
-export function LedgerTimeline({ plan, envelopes, payday, currentStart, today, done, past = [], setAsideSoFarCents, lateSince }: LedgerProps) {
+export function LedgerTimeline({ plan, envelopes, payday, currentStart, today, done, past = [], setAsideSoFarCents, lateSince, fromPay = [] }: LedgerProps) {
   const id = useId();
   const [showPast, setShowPast] = useState(false);
   const nameOf = nameLookup(envelopes);
-  const currentRows = buildTimeline(plan, envelopes, payday, today, currentStart, done, lateSince);
+  const currentRows = buildTimeline(plan, envelopes, payday, today, currentStart, done, lateSince, fromPay);
   const pastRows = showPast ? pastTimelineRows(past) : [];
   // When the past ends in the month the current paycheck starts in, that month is named once.
   const lastPastMonth = [...pastRows].reverse().find((row) => row.event.kind === 'month-start')?.event;
@@ -350,6 +353,25 @@ export function LedgerTimeline({ plan, envelopes, payday, currentStart, today, d
                     <span className="figures">{line.cents}</span>
                   </span>
                   {line.sub !== null && <span className="tl-sub">{line.sub}</span>}
+                </span>
+              </span>
+            </li>
+          );
+        }
+
+        if (event.kind === 'from-pay') {
+          return (
+            <li key={`from-pay-${event.expenseId}`} className="tl-row tl-out">
+              <span />
+              {band}
+              <span className="tl-content">
+                <DateCell label={event.date === undefined ? 'Any day' : formatDayShort(event.date)} repeated={repeated} />
+                <span className="tl-body">
+                  <span className="tl-head">
+                    <span>{event.name}</span>
+                    <span className="figures">−{formatEuros(event.amountCents)}</span>
+                  </span>
+                  <span className="tl-sub">From this paycheck · not saved for</span>
                 </span>
               </span>
             </li>

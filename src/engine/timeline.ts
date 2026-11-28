@@ -32,6 +32,8 @@ export type TimelineEvent =
       /** A payment: on the day you paid. */
       isPaid: boolean;
     }
+  /** Paid straight from a paycheck, never saved for: plain money going out on its day. */
+  | { kind: 'from-pay'; date: Day | undefined; expenseId: string; name: string; amountCents: Cents }
   /** An expense you finished, on the day you finished it; its payments are part of it. */
   | { kind: 'done'; mark: DoneMark }
   /** Looking back: where a past paycheck began, with what you really put aside in it. */
@@ -96,7 +98,7 @@ interface Placed extends TimelineRow {
 }
 
 // On the same day: Today heads the day, then money in, then money out.
-const RANK = { 'month-start': 0, today: 1, 'set-aside': 2, 'past-paycheck': 2, bill: 3, done: 3, past: 3, 'paycheck-end': 4 } as const;
+const RANK = { 'month-start': 0, today: 1, 'set-aside': 2, 'past-paycheck': 2, bill: 3, 'from-pay': 3, done: 3, past: 3, 'paycheck-end': 4 } as const;
 
 /**
  * Turns the plan (one entry per paycheck) into diary rows in date order, each
@@ -112,6 +114,7 @@ export function buildTimeline(
   currentStart?: Day,
   done: DoneMark[] = [],
   lateSince?: Day,
+  fromPay: Expense[] = [],
 ): TimelineRow[] {
   if (plan.length === 0) return [];
   // Waiting for a paycheck that was expected by now: the current one runs on until it comes.
@@ -166,6 +169,22 @@ export function buildTimeline(
       place(month, counted.slice(8, 10), { kind: 'bill', date: day, envelopeId, amountCents, isPaid }, bandOf(counted));
     }
   });
+
+  // Paid straight from a paycheck: on its day like any bill. Finished ones show as done.
+  for (const expense of fromPay) {
+    if (expense.done !== undefined) continue;
+    const when = whenBillLeaves(expense, thisMonth);
+    if (when === null) continue;
+    const counted = when.date ?? `${when.month}-01`;
+    // Beyond the paychecks shown it has no band.
+    const band = paycheckMonthOf(counted, payday) > lastPaycheck ? undefined : bandOf(counted);
+    place(
+      when.month,
+      counted.slice(8, 10),
+      { kind: 'from-pay', date: when.date, expenseId: expense.id, name: expense.name, amountCents: expense.targetCents },
+      band,
+    );
+  }
 
   // Finished in the paycheck shown at the top: older ones need looking back.
   for (const mark of done) {

@@ -55,6 +55,11 @@ export interface Expense {
   paidOn?: Day;
   /** Set once it's over: the plan stops putting money aside for it. */
   done?: DoneStamp;
+  /**
+   * Paid straight from the paycheck that covers its due day: never saved for.
+   * It stays out of the plan and the pot, and only adds to that paycheck's load.
+   */
+  fromPaycheck?: true;
 }
 
 /**
@@ -199,7 +204,9 @@ export interface BudgetData {
  *   6 — plus withdrawals: money taken out of the pot
  *   7 — plus payments: money paid towards an expense, in part or in full
  *   8 — plus done expenses: finished, with what they really cost
+ *   9 — plus each paycheck's saved split, kept for its history
+ *  10 — plus expenses paid straight from a paycheck, never saved for
  */
 export interface SavedData extends BudgetData {
-  version: 9;
+  version: 10;
 }

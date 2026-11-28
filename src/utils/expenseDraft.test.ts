@@ -30,6 +30,7 @@ describe('validateDraft', () => {
     dueMode: 'month',
     dueMonth: '2027-03',
     dueDate: '',
+    payment: 'ahead',
   };
 
   it('turns a good draft into clean fields', () => {
@@ -63,6 +64,13 @@ describe('validateDraft', () => {
       dueMonth: '2027-01',
       dueDate: '2027-01-28',
     };
+    expect(validateDraft(draftFrom(existing))).toEqual({ ok: true, fields: existing });
+  });
+
+  it('marks an expense paid straight from its paycheck, and keeps it so when edited', () => {
+    const result = validateDraft({ ...good, payment: 'fromPaycheck' });
+    expect(result.ok && result.fields.fromPaycheck).toBe(true);
+    const existing = { name: 'Made-up concert', targetCents: 15_000, dueMonth: '2027-01', dueDate: '2027-01-15', fromPaycheck: true as const };
     expect(validateDraft(draftFrom(existing))).toEqual({ ok: true, fields: existing });
   });
 

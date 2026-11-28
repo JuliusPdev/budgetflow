@@ -117,7 +117,13 @@ export default function App() {
     };
     return { expenses, log: [startingPot, ...payments] };
   }, [calendarMonth]);
-  const envelopes = showingExample ? example.expenses : savedEnvelopes;
+  // Only expenses you save ahead for are planned and share the pot. The ones paid
+  // straight from a paycheck stay out of both; they only add to that paycheck's load.
+  const envelopes = showingExample ? example.expenses : savedEnvelopes.filter((expense) => expense.fromPaycheck !== true);
+  const paidFromPaycheck = useMemo(
+    () => (showingExample ? [] : savedEnvelopes.filter((expense) => expense.fromPaycheck === true)),
+    [showingExample, savedEnvelopes],
+  );
   // Your own pot comes from your log.
   const activeLog = showingExample ? example.log : log;
   const pot = potCents(activeLog);
@@ -218,9 +224,13 @@ export default function App() {
 
   // What adding or changing an expense would do, before saving. Always against
   // your own expenses and log, never the examples: your first expense replaces them.
-  const ownPlanning = useMemo(() => planningView(savedEnvelopes, settings.payday), [savedEnvelopes, settings.payday]);
+  const ownPlanning = useMemo(
+    () => planningView(savedEnvelopes.filter((expense) => expense.fromPaycheck !== true), settings.payday),
+    [savedEnvelopes, settings.payday],
+  );
   function previewFor(fields: ExpenseFields, replaceId?: string): ExpensePreview {
-    const draft = planningView([{ ...fields, id: replaceId ?? 'new-expense' }], settings.payday);
+    // Paid straight from a paycheck: nothing joins the plan (an edit may take something out).
+    const draft = fields.fromPaycheck === true ? [] : planningView([{ ...fields, id: replaceId ?? 'new-expense' }], settings.payday);
     return previewExpense(
       withPayments(ownPlanning, log, settings.payday),
       log,
@@ -258,7 +268,7 @@ export default function App() {
   /** What finishing an expense with this total would change, before saving. */
   function previewDoneFor(expense: Expense, costCents: number, date: string, extraFrom: ExtraFrom): PaymentPreview {
     const paidCents = progress[expense.id]?.paidCents ?? 0;
-    const { fromPotCents, fromSpendingCents } = finishSplit(expense.targetCents, paidCents, costCents, extraFrom, pot);
+    const { fromPotCents, fromSpendingCents } = finishSplit(expense.targetCents, paidCents, costCents, extraFrom, expense.fromPaycheck === true ? 0 : pot);
     const payment =
       fromPotCents + fromSpendingCents > 0
         ? ({ id: 'preview', kind: 'payment', date, envelopeId: expense.id, amountCents: fromPotCents, fromSpendingCents } as const)
@@ -511,6 +521,7 @@ export default function App() {
                     past={past}
                     setAsideSoFarCents={showingExample ? undefined : Math.max(0, status.movements.netCents)}
                     lateSince={lateSince}
+                    fromPay={paidFromPaycheck}
                   />
                 )}
               </section>
@@ -578,14 +589,16 @@ export default function App() {
             <DoneDialog
               expense={finishingExpense}
               paidCents={progress[finishingExpense.id]?.paidCents ?? 0}
-              potCents={pot}
+              potCents={finishingExpense.fromPaycheck === true ? 0 : pot}
               today={today}
               previewFor={(costCents, date, extraFrom) => previewDoneFor(finishingExpense, costCents, date, extraFrom)}
               paycheckLabel={nameOfPaycheck}
               unit={hasPayday ? 'paycheck' : 'month'}
               onDone={(costCents, date, extraFrom) => {
                 const paidCents = progress[finishingExpense.id]?.paidCents ?? 0;
-                finish(finishingExpense.id, date, costCents, finishSplit(finishingExpense.targetCents, paidCents, costCents, extraFrom, pot));
+                // Never in the pot: what it cost came from that paycheck's spending money.
+                const potForIt = finishingExpense.fromPaycheck === true ? 0 : pot;
+                finish(finishingExpense.id, date, costCents, finishSplit(finishingExpense.targetCents, paidCents, costCents, extraFrom, potForIt));
                 setLastAction({ kind: 'done', expenseId: finishingExpense.id, name: finishingExpense.name });
               }}
               onClose={() => setFinishingFor(null)}

@@ -61,6 +61,7 @@ export function isExpense(value: unknown): value is Expense {
     isMonth(candidate.dueMonth) &&
     (candidate.paidMonth === undefined || isMonth(candidate.paidMonth)) &&
     (candidate.done === undefined || isDoneStamp(candidate.done)) &&
+    (candidate.fromPaycheck === undefined || candidate.fromPaycheck === true) &&
     // An exact date must be a real-looking day inside the due month.
     (candidate.dueDate === undefined ||
       (isDay(candidate.dueDate) && (candidate.dueDate as string).slice(0, 7) === candidate.dueMonth))
@@ -211,13 +212,15 @@ function parseAnyVersion(raw: string): BudgetData | null {
     const data = parsed as Record<string, unknown>;
     if (!Array.isArray(data.envelopes)) return null;
 
-    // Versions 5 to 9 only added kinds of log entry, done stamps and saved splits, so all read the same way.
+    // Versions 5 to 10 only added kinds of log entry, done stamps, saved splits and
+    // paid-from-paycheck expenses, so all read the same way.
     // The ticks of versions 4–6 are kept here and turned into payments above.
-    if (data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9) {
+    const { version } = data;
+    if (typeof version === 'number' && Number.isInteger(version) && version >= 4 && version <= 10) {
       if (!data.envelopes.every(isExpense)) return null;
       if (!Array.isArray(data.log) || !data.log.every(isLogEntry) || !isSettings(data.settings)) return null;
       const envelopes = data.envelopes.map((expense) =>
-        data.version === 7 || data.version === 8 || data.version === 9 ? onlyExpenseFields(expense) : { ...onlyExpenseFields(expense), paidMonth: expense.paidMonth },
+        version >= 7 ? onlyExpenseFields(expense) : { ...onlyExpenseFields(expense), paidMonth: expense.paidMonth },
       );
       return { envelopes, log: data.log, settings: data.settings };
     }
@@ -254,13 +257,21 @@ function isClosedPaycheck(value: unknown): boolean {
 }
 
 function onlyExpenseFields(expense: Expense): Expense {
-  const { id, name, targetCents, dueMonth, dueDate, done } = expense;
-  return done === undefined ? { id, name, targetCents, dueMonth, dueDate } : { id, name, targetCents, dueMonth, dueDate, done };
+  const { id, name, targetCents, dueMonth, dueDate, done, fromPaycheck } = expense;
+  return {
+    id,
+    name,
+    targetCents,
+    dueMonth,
+    dueDate,
+    ...(done === undefined ? {} : { done }),
+    ...(fromPaycheck === true ? { fromPaycheck } : {}),
+  };
 }
 
 /** Always writes the newest version. */
 function toSavedData(data: BudgetData): SavedData {
-  return { version: 9, envelopes: data.envelopes, log: data.log, settings: data.settings };
+  return { version: 10, envelopes: data.envelopes, log: data.log, settings: data.settings };
 }
 
 /**

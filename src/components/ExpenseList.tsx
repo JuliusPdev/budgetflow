@@ -267,11 +267,20 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
   }
   const bar = fillUp?.view.rows[envelope.id];
   const isPaidInFull = paidCents >= envelope.targetCents;
+  // Never saved for: nothing in the pot to pay from, so it says which pay covers it instead.
+  const fromPaycheck = envelope.fromPaycheck === true;
   // What's paid already; the rest of the text is about what's still to pay.
   const paid = isPaidInFull ? ['paid in full'] : paidCents > 0 ? [`${formatEuros(paidCents)}\u00a0paid`] : [];
   // With a bar, its dots already show the paydays, so the text stays short.
-  const details =
-    bar !== undefined
+  const details = fromPaycheck
+    ? [
+        formatEuros(envelope.targetCents),
+        `due ${formatDue(envelope)}`,
+        payday === DEFAULT_PAYDAY
+          ? "paid from that month's pay"
+          : `paid from the ${formatDayShort(paycheckDates(fundingMonth(envelope, payday), payday).last)} paycheck`,
+      ]
+    : bar !== undefined
       ? [
           formatEuros(envelope.targetCents),
           `due ${formatDue(envelope)}`,
@@ -302,7 +311,7 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
         </div>
       )}
       <div className="expense-actions">
-        {!isPaidInFull && (
+        {!isPaidInFull && !fromPaycheck && (
           <button type="button" className="button-text" onClick={onPay} aria-label={`Pay towards ${envelope.name}`}>
             Pay
           </button>

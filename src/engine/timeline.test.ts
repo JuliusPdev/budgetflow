@@ -30,6 +30,8 @@ function describeEvent(event: TimelineRow['event']): string {
       return `in ${event.date}`;
     case 'bill':
       return `out ${event.envelopeId} ${event.date ?? 'any day'}`;
+    case 'from-pay':
+      return `from pay ${event.expenseId} ${event.date ?? 'any day'}`;
     case 'done':
       return `done ${event.mark.expenseId} ${event.mark.date}`;
     case 'past-paycheck':
@@ -162,5 +164,21 @@ describe('a late paycheck', () => {
     expect(described[todayAt + 1]).toBe('in 2026-11-23 · band 2026-11');
     const next = rows[todayAt + 1].event;
     expect(next.kind === 'set-aside' && next.expectedOn).toBe('2026-11-21');
+  });
+});
+
+describe('an expense paid straight from a paycheck', () => {
+  // Made-up: a €150 concert on 15 Dec, never saved for.
+  const concert = { id: 'concert', name: 'Concert', targetCents: 15_000, dueMonth: '2026-12', dueDate: '2026-12-15', fromPaycheck: true as const };
+
+  it('goes out on its day, in the paycheck it falls in', () => {
+    const rows = buildTimeline(plan, envelopes, PAYDAY, TODAY, undefined, [], undefined, [concert]).map(describeRow);
+    expect(rows).toContain('from pay concert 2026-12-15 · band 2026-11');
+  });
+
+  it('shows as done instead once it is finished', () => {
+    const finished = { ...concert, done: { date: '2026-12-15', costCents: 15_000 } };
+    const rows = buildTimeline(plan, envelopes, PAYDAY, TODAY, undefined, [], undefined, [finished]).map(describeRow);
+    expect(rows.some((row) => row.startsWith('from pay'))).toBe(false);
   });
 });

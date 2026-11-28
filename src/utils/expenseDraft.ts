@@ -11,6 +11,8 @@ export interface Draft {
   dueMode: 'month' | 'date';
   dueMonth: string;
   dueDate: string;
+  /** Saved for over the coming paychecks, or paid straight from the paycheck it falls in. */
+  payment: 'ahead' | 'fromPaycheck';
 }
 
 export type DraftField = keyof Draft;
@@ -48,6 +50,7 @@ export function draftFrom(existing: ExpenseFields | undefined): Draft {
       dueMode: 'month',
       dueMonth: '',
       dueDate: '',
+      payment: 'ahead',
     };
   }
   return {
@@ -56,6 +59,7 @@ export function draftFrom(existing: ExpenseFields | undefined): Draft {
     dueMode: existing.dueDate === undefined ? 'month' : 'date',
     dueMonth: existing.dueMonth,
     dueDate: existing.dueDate ?? '',
+    payment: existing.fromPaycheck === true ? 'fromPaycheck' : 'ahead',
   };
 }
 
@@ -91,6 +95,7 @@ export function validateDraft(draft: Draft): DraftResult {
       // An exact date decides the month; "Month" mode clears any earlier date.
       dueMonth: draft.dueMode === 'date' ? draft.dueDate.slice(0, 7) : draft.dueMonth,
       dueDate: draft.dueMode === 'date' ? draft.dueDate : undefined,
+      ...(draft.payment === 'fromPaycheck' ? { fromPaycheck: true as const } : {}),
     },
   };
 }

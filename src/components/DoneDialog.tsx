@@ -47,16 +47,20 @@ export function DoneDialog({ expense, paidCents, potCents, today, previewFor, pa
   }, []);
 
   const { targetCents, name } = expense;
+  // Paid straight from a paycheck: never in the pot, so all of it is spending money, extra too.
+  const fromPaycheck = expense.fromPaycheck === true;
   // "0" is a real answer here: it was cancelled and cost nothing.
   const costCents = costText.trim() === '' ? null : parseEurosToCents(costText);
   const isValidDay = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today;
   // Only extra money not paid yet needs an answer: what Pay already settled doesn't.
   const settledCents = Math.max(targetCents, paidCents);
   const isDearer = costCents !== null && costCents > settledCents;
+  // Where an extra came from only matters for money in the pot.
+  const asksExtra = isDearer && !fromPaycheck;
   const extraCents = isDearer ? costCents - settledCents : 0;
-  const canPreview = costCents !== null && costCents >= paidCents && isValidDay && (!isDearer || extraFrom !== null);
+  const canPreview = costCents !== null && costCents >= paidCents && isValidDay && (!asksExtra || extraFrom !== null);
   // Recalculated on every keystroke, only for an answer that could be saved.
-  const choice: ExtraFrom = extraFrom ?? 'pot';
+  const choice: ExtraFrom = fromPaycheck ? 'spending' : (extraFrom ?? 'pot');
   const preview = canPreview ? previewFor(costCents, date, choice) : null;
   const last = costCents === null ? null : finishSplit(targetCents, paidCents, costCents, choice, potCents);
 
@@ -66,7 +70,7 @@ export function DoneDialog({ expense, paidCents, potCents, today, previewFor, pa
     if (costCents === null) found.cost = 'Enter what it cost in total, like 750 or 749.50. Enter 0 if it was cancelled.';
     else if (costCents < paidCents) found.cost = `You've already paid ${formatEuros(paidCents)} towards it, so the total is at least that.`;
     if (!isValidDay) found.date = 'Pick the day it was over: today or earlier';
-    if (isDearer && extraFrom === null) found.extra = 'Choose where the extra came from.';
+    if (asksExtra && extraFrom === null) found.extra = 'Choose where the extra came from.';
     setErrors(found);
     const firstProblem = found.cost !== undefined ? 'cost' : found.date !== undefined ? 'date' : found.extra !== undefined ? 'extra-pot' : null;
     if (firstProblem !== null || costCents === null) {
@@ -79,6 +83,7 @@ export function DoneDialog({ expense, paidCents, potCents, today, previewFor, pa
 
   /** The closing sentences of "What it changes", in the words of this choice. */
   function summary(shown: PaymentPreview): string {
+    if (fromPaycheck) return "It came out of that paycheck's pay: your pot and your plan stay as they are.";
     const parts: string[] = [];
     const fromPot = last?.fromPotCents ?? 0;
     if (fromPot > 0) parts.push(`The pot pays the last ${formatEuros(fromPot)}. ${whoseMoney(shown, name)}`);
@@ -120,7 +125,8 @@ export function DoneDialog({ expense, paidCents, potCents, today, previewFor, pa
       </div>
       <p className="field-hint">
         Planned {formatEuros(targetCents)}
-        {paidCents > 0 ? ` · ${formatEuros(paidCents)} paid so far` : ''}. Your plan stops putting money aside for it.
+        {paidCents > 0 ? ` · ${formatEuros(paidCents)} paid so far` : ''}.
+        {fromPaycheck ? ' Paid from your paycheck, not the pot.' : ' Your plan stops putting money aside for it.'}
       </p>
 
       <form className="pay-form" onSubmit={handleSubmit} noValidate>
@@ -179,7 +185,7 @@ export function DoneDialog({ expense, paidCents, potCents, today, previewFor, pa
             )}
           </div>
 
-          {isDearer && (
+          {asksExtra && (
             <ExtraQuestion
               id={`${id}-extra`}
               extraCents={extraCents}
