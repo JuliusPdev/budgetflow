@@ -66,7 +66,9 @@ changes become version 10.
 2. **Pay-from-paycheck expenses** (built 2026-11-28): the expense form option; the planner skips
    these expenses (they never enter `planSetAside` or the pot sharing); they
    show in the timeline as plain money going out on their day.
-3. **Settings:** usual pay + the fixed-costs list (add, edit, delete).
+3. **Settings** (built 2026-11-28): usual pay + the fixed-costs list (add, edit, delete).
+   Both are optional settings fields, so no new version was needed: the
+   version-10 app already keeps settings it doesn't know when it saves.
 4. **Log paycheck amount:** the "Log paycheck" window asks for the real
    amount, prefilled.
 5. **Columns rows:** Fixed costs, From this pay, Total load, Free.

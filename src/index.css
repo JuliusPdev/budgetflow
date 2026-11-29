@@ -2201,6 +2201,79 @@ ol {
   max-width: 24rem;
 }
 
+/* Usual pay: the Save button only shows once there's something new to keep. */
+.usual-pay-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.usual-pay-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.usual-pay-row .button-primary {
+  flex: none;
+}
+
+.fixed-costs {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 24rem;
+}
+
+.fixed-costs-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.fixed-costs-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-soft);
+}
+
+.fixed-costs-list > li {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.fixed-cost {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+}
+
+.fixed-cost-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fixed-costs-total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: 600;
+}
+
+.fixed-costs-add {
+  justify-self: start;
+}
+
+.fixed-cost-form {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+/* Kept apart from Save and Cancel, so it isn't tapped by mistake. */
+.fixed-cost-delete {
+  margin-left: auto;
+}
+
 .ledger-note {
   margin: calc(var(--space-2) * -1) 0 var(--space-3);
 }

@@ -30,7 +30,7 @@ import { PotPanel } from './components/PotPanel';
 import { TakeOut } from './components/TakeOut';
 import { previewTakeOut } from './engine/takeOut';
 import { MonthProgress } from './components/MonthProgress';
-import { PaydaySettings } from './components/PaydaySettings';
+import { Settings } from './components/Settings';
 import { useAccount } from './hooks/useAccount';
 import { useEnvelopes } from './hooks/useEnvelopes';
 import { useSync } from './hooks/useSync';
@@ -73,6 +73,9 @@ export default function App() {
     deleteLogEntry,
     settings,
     setPayday,
+    setUsualPay,
+    saveFixedCost,
+    removeFixedCost,
     data,
     replaceAll,
   } = useEnvelopes(store);
@@ -540,7 +543,13 @@ export default function App() {
               sync={sync}
             />
 
-            <PaydaySettings payday={settings.payday} onChange={setPayday} />
+            <Settings
+              settings={settings}
+              onChangePayday={setPayday}
+              onChangeUsualPay={setUsualPay}
+              onSaveFixedCost={saveFixedCost}
+              onRemoveFixedCost={removeFixedCost}
+            />
 
             <Backup data={data} onRestore={replaceAll} isSyncing={isSyncing} />
           </div>

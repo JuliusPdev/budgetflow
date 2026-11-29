@@ -82,11 +82,22 @@ describe('envelope store', () => {
       { version: 8, envelopes: [{ ...trip, done: { date: '2026-11-21', costCents: -1 } }], log: [], settings: { payday: 1 } },
       { version: 9, envelopes: [trip], log: [{ ...paycheck, closes: { paycheck: '2026-10', totalCents: 100, lines: [{ id: 'trip', cents: 100 }] } }], settings: { payday: 1 } },
       { version: 10, envelopes: [{ ...trip, fromPaycheck: 'yes' }], log: [], settings: { payday: 1 } },
+      { version: 10, envelopes: [trip], log: [], settings: { payday: 1, usualPayCents: 2600.5 } },
+      { version: 10, envelopes: [trip], log: [], settings: { payday: 1, fixedCosts: [{ id: 'r', name: 'Rent', amountCents: -1 }] } },
+      { version: 10, envelopes: [trip], log: [], settings: { payday: 1, fixedCosts: 'rent' } },
     ];
     for (const data of bad) {
       const drawer = fakeDrawer({ [STORAGE_KEY]: JSON.stringify(data) });
       expect(await createLocalStore(drawer).load()).toEqual(EMPTY);
     }
+  });
+
+  it('keeps your usual pay and fixed costs', async () => {
+    const settings = { payday: 21, usualPayCents: 250000, fixedCosts: [{ id: 'r', name: 'Rent', amountCents: 90000 }] };
+    const data: BudgetData = { envelopes: [trip], log: [], settings };
+    const drawer = fakeDrawer();
+    await createLocalStore(drawer).save(data);
+    expect(await createLocalStore(drawer).load()).toEqual(data);
   });
 
   it('keeps an expense paid straight from a paycheck', async () => {

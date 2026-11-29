@@ -184,6 +184,10 @@ export type LogEntry = SetAsideEntry | AdjustmentEntry | PaycheckEntry | Withdra
 export interface BudgetSettings {
   /** Day of the month your pay usually arrives (1–31). 1 means plain calendar months. */
   payday: number;
+  /** Your usual net pay per paycheck, for paychecks that haven't arrived yet. Not set until you enter it. */
+  usualPayCents?: Cents;
+  /** Costs that come out of every paycheck. Missing means none entered yet. */
+  fixedCosts?: FixedCost[];
 }
 
 /** Everything about your budget: your expenses, the log of money in and out, and your settings. */

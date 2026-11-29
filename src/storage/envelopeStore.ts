@@ -116,10 +116,24 @@ export function isLogEntry(value: unknown): value is LogEntry {
   return false;
 }
 
+function isFixedCost(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.id === 'string' && typeof candidate.name === 'string' && isWholeCents(candidate.amountCents);
+}
+
 function isSettings(value: unknown): value is BudgetSettings {
   if (typeof value !== 'object' || value === null) return false;
-  const payday = (value as Record<string, unknown>).payday;
-  return typeof payday === 'number' && Number.isInteger(payday) && payday >= 1 && payday <= 31;
+  const { payday, usualPayCents, fixedCosts } = value as Record<string, unknown>;
+  return (
+    typeof payday === 'number' &&
+    Number.isInteger(payday) &&
+    payday >= 1 &&
+    payday <= 31 &&
+    // Both came later (still version 10): older data simply doesn't have them.
+    (usualPayCents === undefined || isWholeCents(usualPayCents)) &&
+    (fixedCosts === undefined || (Array.isArray(fixedCosts) && fixedCosts.every(isFixedCost)))
+  );
 }
 
 // ─── Versions 1–3: each expense held its own saved money ─────────────────────

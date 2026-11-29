@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_PAYDAY } from '../engine/timing';
-import type { BudgetData, Cents, Day, DoneStamp, Expense, ExpenseFields, PaycheckEntry, PaymentEntry, SetAsideEntry, WithdrawalEntry } from '../engine/types';
+import type { BudgetData, Cents, Day, DoneStamp, Expense, ExpenseFields, FixedCost, PaycheckEntry, PaymentEntry, SetAsideEntry, WithdrawalEntry } from '../engine/types';
 import type { EnvelopeStore } from '../storage/envelopeStore';
 
 /**
@@ -177,6 +177,35 @@ export function useEnvelopes(store: EnvelopeStore) {
     setData((current) => ({ ...current, settings: { ...current.settings, payday } }));
   }
 
+  /** Your usual net pay per paycheck; undefined clears it. */
+  function setUsualPay(usualPayCents: Cents | undefined): void {
+    setData((current) => {
+      // Leave the box out entirely when it's cleared, instead of saving "undefined".
+      const settings = { ...current.settings, usualPayCents };
+      if (usualPayCents === undefined) delete settings.usualPayCents;
+      return { ...current, settings };
+    });
+  }
+
+  /** Adds a fixed cost, or replaces the one with the same id. */
+  function saveFixedCost(fields: Omit<FixedCost, 'id'>, id?: string): void {
+    setData((current) => {
+      const costs = current.settings.fixedCosts ?? [];
+      const fixedCosts =
+        id === undefined
+          ? [...costs, { ...fields, id: crypto.randomUUID() }]
+          : costs.map((cost) => (cost.id === id ? { ...fields, id } : cost));
+      return { ...current, settings: { ...current.settings, fixedCosts } };
+    });
+  }
+
+  function removeFixedCost(id: string): void {
+    setData((current) => ({
+      ...current,
+      settings: { ...current.settings, fixedCosts: (current.settings.fixedCosts ?? []).filter((cost) => cost.id !== id) },
+    }));
+  }
+
   /** Swaps the whole budget for another — used by backups and sync. */
   function replaceAll(replacement: BudgetData): void {
     setData(replacement);
@@ -203,5 +232,8 @@ export function useEnvelopes(store: EnvelopeStore) {
     deleteLogEntry,
     settings: data.settings,
     setPayday,
+    setUsualPay,
+    saveFixedCost,
+    removeFixedCost,
   };
 }
