@@ -425,6 +425,7 @@ export default function App() {
                         payday={settings.payday}
                         today={today}
                         paycheckLabel={paycheckLabel}
+                        usualPayCents={settings.usualPayCents}
                         onLog={(details) => logPaycheck({ ...details, ...closingSplit() })}
                         onUndo={deleteLogEntry}
                       />

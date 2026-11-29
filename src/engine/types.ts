@@ -122,7 +122,7 @@ export interface PaycheckEntry {
   date: Day;
   /** Which paycheck this is: the month of the payday it belongs to. */
   month: Month;
-  /** How much it was, if you entered it. Kept for later; not used in any calculation yet. */
+  /** How much really arrived, if you entered it. The free budget uses it instead of your usual pay. */
   amountCents?: Cents;
   /** The paycheck this one ended, as it was split: kept so its history shows what it was for. */
   closes?: ClosedPaycheck;

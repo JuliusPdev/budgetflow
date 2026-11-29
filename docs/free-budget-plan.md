@@ -69,7 +69,7 @@ changes become version 10.
 3. **Settings** (built 2026-11-28): usual pay + the fixed-costs list (add, edit, delete).
    Both are optional settings fields, so no new version was needed: the
    version-10 app already keeps settings it doesn't know when it saves.
-4. **Log paycheck amount:** the "Log paycheck" window asks for the real
+4. **Log paycheck amount** (built 2026-11-29): the "Log paycheck" window asks for the real
    amount, prefilled.
 5. **Columns rows:** Fixed costs, From this pay, Total load, Free.
 6. Later, maybe: the same in the timeline; a warning in the add-expense

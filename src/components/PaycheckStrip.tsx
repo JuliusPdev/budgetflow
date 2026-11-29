@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { daysBetween } from '../engine/months';
 import { nextPaycheckMonth, paychecksIn, type CurrentPeriod } from '../engine/paychecks';
 import type { Cents, Day, LogEntry, Month, PaycheckEntry } from '../engine/types';
-import { parseEurosToCents } from '../utils/expenseDraft';
+import { centsToInputText, parseEurosToCents } from '../utils/expenseDraft';
 import { formatDayShort, formatMonthLong, formatWeekdayShort } from '../utils/format';
 import { ModalDialog } from './ModalDialog';
 
@@ -13,6 +13,8 @@ interface PaycheckStripProps {
   today: Day;
   /** The current paycheck's dates, e.g. "24 Nov – 23 Dec", or "24 Nov – today" while the next is late. */
   paycheckLabel: string;
+  /** Your usual pay from Settings: fills in the amount, so you only change it when this one differs. */
+  usualPayCents?: Cents;
   onLog: (details: Omit<PaycheckEntry, 'id' | 'kind'>) => string;
   onUndo: (entryId: string) => void;
 }
@@ -30,7 +32,7 @@ function sinceText(days: number): string {
  * Logging a paycheck is only offered once it's expected; before that, the
  * paycheck's dates open the same window, for pay that comes early.
  */
-export function PaycheckStrip({ period, log, payday, today, paycheckLabel, onLog, onUndo }: PaycheckStripProps) {
+export function PaycheckStrip({ period, log, payday, today, paycheckLabel, usualPayCents, onLog, onUndo }: PaycheckStripProps) {
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [date, setDate] = useState(today);
@@ -52,7 +54,7 @@ export function PaycheckStrip({ period, log, payday, today, paycheckLabel, onLog
 
   function open(): void {
     setDate(today);
-    setAmountText('');
+    setAmountText(usualPayCents === undefined ? '' : centsToInputText(usualPayCents));
     setErrors({});
     setLastLogged(null);
     setIsOpen(true);
@@ -158,7 +160,7 @@ export function PaycheckStrip({ period, log, payday, today, paycheckLabel, onLog
               )}
             </div>
             <div className="field">
-              <label htmlFor={`${id}-amount`}>How much? (€, optional)</label>
+              <label htmlFor={`${id}-amount`}>How much arrived? (€)</label>
               <input
                 id={`${id}-amount`}
                 type="text"
@@ -178,7 +180,11 @@ export function PaycheckStrip({ period, log, payday, today, paycheckLabel, onLog
                     {errors.amount}
                   </p>
                 ) : (
-                  <p className="field-hint">Kept for later, for seeing your free budget. Not used yet.</p>
+                  <p className="field-hint">
+                    {usualPayCents === undefined
+                      ? 'Optional. Set your usual pay in Settings to have it filled in.'
+                      : 'Filled in with your usual pay. Change it if this one was different.'}
+                  </p>
                 )}
               </div>
             </div>
