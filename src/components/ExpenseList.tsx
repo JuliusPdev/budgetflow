@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ExpensePreview } from '../engine/expensePreview';
 import type { FillUpView } from '../engine/fillUp';
+import type { FreeBudgetRow } from '../engine/freeBudget';
 import type { ExpenseProgress } from '../engine/payments';
 import type { Cents, DoneStamp, Expense, ExpenseFields, Month } from '../engine/types';
 import { fundingMonth, DEFAULT_PAYDAY, paycheckDates } from '../engine/timing';
@@ -40,7 +41,7 @@ interface ExpenseListProps {
    * The lanes view (Columns): each paycheck on top with what it asks, amounts
    * on the bars, and what goes out below. Needs `fillUp`.
    */
-  lanes?: { setAsideSoFarCents: Cents; openCents: Cents };
+  lanes?: { setAsideSoFarCents: Cents; openCents: Cents; free: FreeBudgetRow[]; payday: number };
   /** Shown inside What's coming: its heading already names the section. */
   embedded?: boolean;
 }
@@ -177,7 +178,13 @@ export function ExpenseList({
           </div>
         )}
         {showLanes && byDueMonth.length > 0 && (
-          <LanesHeader view={fillUp.view} setAsideSoFarCents={lanes.setAsideSoFarCents} openCents={lanes.openCents} />
+          <LanesHeader
+            view={fillUp.view}
+            setAsideSoFarCents={lanes.setAsideSoFarCents}
+            openCents={lanes.openCents}
+            free={lanes.free}
+            payday={lanes.payday}
+          />
         )}
 
         {byDueMonth.length > 0 && (

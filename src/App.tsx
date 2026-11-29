@@ -10,6 +10,7 @@ import { dayBefore, dayOfDate, monthOfDate } from './engine/months';
 import { buildColumns } from './engine/columns';
 import { previewExpense, type ExpensePreview } from './engine/expensePreview';
 import { buildFillUpView } from './engine/fillUp';
+import { freeBudget } from './engine/freeBudget';
 import { doneMarks } from './engine/timeline';
 import { buildHistory } from './engine/history';
 import { overdueExpenses } from './engine/overdue';
@@ -160,6 +161,23 @@ export default function App() {
         byEnvelope: wholeEuros(addUpParts(monthPlan.byEnvelope, planningExpenses)),
       })),
     [plan, planningExpenses],
+  );
+  // What each coming paycheck carries and what's left free: a forecast for the lanes.
+  // Your own numbers only; the examples have no pay or fixed costs.
+  const freeRows = useMemo(
+    () =>
+      showingExample
+        ? []
+        : freeBudget({
+            plan,
+            fromPaycheck: paidFromPaycheck,
+            fixedCosts: settings.fixedCosts ?? [],
+            log,
+            usualPayCents: settings.usualPayCents,
+            payday: settings.payday,
+            currentPaycheck,
+          }),
+    [showingExample, plan, paidFromPaycheck, settings.fixedCosts, log, settings.usualPayCents, settings.payday, currentPaycheck],
   );
   // Split the same way, but by calendar month: the screens show real dates.
   const shownEnvelopes = useMemo(
@@ -375,7 +393,11 @@ export default function App() {
         previewFor={previewFor}
         paycheckLabel={nameOfPaycheck}
         fillUp={fillUpView === null ? undefined : { view: fillUpView, currentDone: status.openCents === 0 }}
-        lanes={inLanes ? { setAsideSoFarCents: Math.max(0, status.movements.netCents), openCents: status.openCents } : undefined}
+        lanes={
+          inLanes
+            ? { setAsideSoFarCents: Math.max(0, status.movements.netCents), openCents: status.openCents, free: freeRows, payday: settings.payday }
+            : undefined
+        }
         embedded={inLanes}
       />
     );

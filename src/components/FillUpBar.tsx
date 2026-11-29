@@ -1,4 +1,7 @@
-import type { FillUpDone, FillUpRow, FillUpView } from '../engine/fillUp';
+import type { ReactNode } from 'react';
+import type { FillUpDone, FillUpPaycheck, FillUpRow, FillUpView } from '../engine/fillUp';
+import type { FreeBudgetRow } from '../engine/freeBudget';
+import { paycheckMonthOf } from '../engine/timing';
 import type { Cents } from '../engine/types';
 import { formatDayShort, formatEuros, formatMonthShort } from '../utils/format';
 
@@ -147,13 +150,54 @@ interface LanesHeaderProps {
   /** What you've set aside this paycheck so far, and what's still to go. */
   setAsideSoFarCents: Cents;
   openCents: Cents;
+  /** The forecast per paycheck: what it carries and what's left free. */
+  free: FreeBudgetRow[];
+  payday: number;
 }
+
+/** One row of cells under the paychecks, with its label on the left. */
+function LanesRow({
+  view,
+  label,
+  labelClass,
+  rowClass,
+  cell,
+}: {
+  view: FillUpView;
+  label: string;
+  labelClass: string;
+  rowClass?: string;
+  cell: (span: FillUpPaycheck) => ReactNode;
+}) {
+  return (
+    <div className={rowClass === undefined ? 'expense-axis lanes-row' : `expense-axis lanes-row ${rowClass}`}>
+      <span className={`lanes-label ${labelClass}`}>{label}</span>
+      <span className="fu-scroll">
+        <span className="fu-bar lanes-cells">
+          {view.paycheckSpans.map((span) => (
+            <span key={span.from} className={span.isCurrent ? 'lanes-cell is-now' : 'lanes-cell'} style={{ left: percent(span.x), width: percent(span.width) }}>
+              {cell(span)}
+            </span>
+          ))}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+const NOTHING = <span className="lanes-later">—</span>;
 
 /**
  * Above the lanes: each paycheck with its dates (the one you're in marked
- * "Now"), what it asks you to put aside, and room for what's free to spend.
+ * "Now"), what it asks you to put aside, what else it carries, and what's free.
  */
-export function LanesHeader({ view, setAsideSoFarCents, openCents }: LanesHeaderProps) {
+export function LanesHeader({ view, setAsideSoFarCents, openCents, free, payday }: LanesHeaderProps) {
+  // A lanes cell knows its first day; the forecast names paychecks by their payday's month.
+  const rows = new Map(free.map((row) => [row.paycheck, row]));
+  const rowOf = (span: FillUpPaycheck) => rows.get(paycheckMonthOf(span.from, payday));
+  const hasFromPay = free.some((row) => row.fromPayCents > 0);
+  const payKnown = free.some((row) => row.incomeCents !== undefined);
+
   return (
     <>
       <div className="expense-axis lanes-row">
@@ -196,18 +240,67 @@ export function LanesHeader({ view, setAsideSoFarCents, openCents }: LanesHeader
           </span>
         </span>
       </div>
-      <div className="expense-axis lanes-row lanes-row--last">
-        <span className="lanes-label lanes-label--quiet">Free to spend</span>
-        <span className="fu-scroll">
-          <span className="fu-bar lanes-cells">
-            {view.paycheckSpans.map((span) => (
-              <span key={span.from} className={span.isCurrent ? 'lanes-cell is-now' : 'lanes-cell'} style={{ left: percent(span.x), width: percent(span.width) }}>
-                <span className="lanes-later">— later</span>
+      <LanesRow
+        view={view}
+        label="Fixed costs"
+        labelClass="lanes-label--quiet"
+        cell={(span) => {
+          const row = rowOf(span);
+          return row === undefined || row.fixedCents === 0 ? NOTHING : <span className="lanes-small figures">{formatEuros(row.fixedCents)}</span>;
+        }}
+      />
+      {hasFromPay && (
+        <LanesRow
+          view={view}
+          label="From this pay"
+          labelClass="lanes-label--quiet"
+          cell={(span) => {
+            const row = rowOf(span);
+            if (row === undefined || row.fromPayCents === 0) return NOTHING;
+            return (
+              <span className="lanes-small" title={row.fromPay.map((item) => item.name).join(', ')}>
+                <span className="figures">{formatEuros(row.fromPayCents)}</span>
+                <span className="lanes-names"> {row.fromPay.map((item) => item.name).join(', ')}</span>
               </span>
-            ))}
-          </span>
-        </span>
-      </div>
+            );
+          }}
+        />
+      )}
+      <LanesRow
+        view={view}
+        label="Total load"
+        labelClass=""
+        rowClass="lanes-row--load"
+        cell={(span) => {
+          const row = rowOf(span);
+          return row === undefined ? NOTHING : <span className="lanes-load figures">{formatEuros(row.loadCents)}</span>;
+        }}
+      />
+      <LanesRow
+        view={view}
+        label="Free to spend"
+        labelClass=""
+        rowClass="lanes-row--last lanes-row--free"
+        cell={(span) => {
+          const row = rowOf(span);
+          if (!payKnown) {
+            // Said once, where you look first; the other paychecks stay quiet.
+            return span.isCurrent ? <span className="lanes-later">Set your usual pay in Settings</span> : NOTHING;
+          }
+          if (row === undefined || row.incomeCents === undefined || row.freeCents === undefined) return NOTHING;
+          const over = row.freeCents < 0;
+          return (
+            <>
+              <span className={over ? 'lanes-free is-over figures' : 'lanes-free figures'}>
+                {over ? `−${formatEuros(-row.freeCents)} over` : formatEuros(row.freeCents)}
+              </span>
+              <span className="lanes-of">
+                of {formatEuros(row.incomeCents)} {row.incomeIsReal ? 'arrived' : 'usual'}
+              </span>
+            </>
+          );
+        }}
+      />
     </>
   );
 }

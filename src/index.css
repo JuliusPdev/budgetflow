@@ -1381,6 +1381,48 @@ ol {
   color: var(--dim);
 }
 
+/* What else each paycheck carries: quiet, so Put aside and Free stay the headline. */
+.lanes-small {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lanes-names {
+  color: var(--dim);
+}
+
+.lanes-row--load {
+  border-top: 1px solid var(--line-soft);
+}
+
+.lanes-load {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.lanes-row--free .lanes-cells {
+  height: 3.25rem;
+}
+
+.lanes-free {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.lanes-free.is-over {
+  color: var(--terracotta);
+}
+
+.lanes-of {
+  overflow: hidden;
+  font-size: 0.6875rem;
+  color: var(--dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .lanes-row--last {
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--line);
