@@ -27,3 +27,8 @@ describe('the yearly budget', () => {
     expect(yearBudgets([make('trip', 80_000, '2027-05')], 100_000, fixed)[0].budgetCents).toBe(0);
   });
 });
+
+it('counts expenses without a date towards their year', () => {
+  const japan = make('japan', 200_000, '2027-12', { undated: true });
+  expect(yearBudgets([japan, make('trip', 80_000, '2027-05')], undefined, [])).toEqual([{ year: '2027', usedCents: 280_000 }]);
+});

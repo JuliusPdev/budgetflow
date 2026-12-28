@@ -20,6 +20,7 @@ import { previewDone, previewPayment, type PaymentPreview } from './engine/payme
 import { addUpParts, coverPaidFirst, finishSplit, fromSpendingById, paidCentsById, progressById, ticksToPayments, withPayments, type ExtraFrom } from './engine/payments';
 import { potCents } from './engine/savingsLog';
 import { dueBeforeNextPaycheck } from './engine/dueNow';
+import { isSavedFor } from './engine/undated';
 import { yearBudgets } from './engine/yearBudget';
 import { periodStatus, shareByRule } from './engine/period';
 import { currentPeriod } from './engine/paychecks';
@@ -130,9 +131,9 @@ export default function App() {
   }, [calendarMonth]);
   // Only expenses you save ahead for are planned and share the pot. The ones paid
   // straight from a paycheck stay out of both; they only add to that paycheck's load.
-  const envelopes = showingExample ? example.expenses : savedEnvelopes.filter((expense) => expense.fromPaycheck !== true);
+  const envelopes = showingExample ? example.expenses : savedEnvelopes.filter(isSavedFor);
   const paidFromPaycheck = useMemo(
-    () => (showingExample ? [] : savedEnvelopes.filter((expense) => expense.fromPaycheck === true)),
+    () => (showingExample ? [] : savedEnvelopes.filter((expense) => expense.fromPaycheck === true && expense.undated !== true)),
     [showingExample, savedEnvelopes],
   );
   // Your own pot comes from your log.
@@ -258,12 +259,12 @@ export default function App() {
   // What adding or changing an expense would do, before saving. Always against
   // your own expenses and log, never the examples: your first expense replaces them.
   const ownPlanning = useMemo(
-    () => planningView(savedEnvelopes.filter((expense) => expense.fromPaycheck !== true), settings.payday),
+    () => planningView(savedEnvelopes.filter(isSavedFor), settings.payday),
     [savedEnvelopes, settings.payday],
   );
   function previewFor(fields: ExpenseFields, replaceId?: string): ExpensePreview {
-    // Paid straight from a paycheck: nothing joins the plan (an edit may take something out).
-    const draft = fields.fromPaycheck === true ? [] : planningView([{ ...fields, id: replaceId ?? 'new-expense' }], settings.payday);
+    // Not saved for: nothing joins the plan (an edit may take something out).
+    const draft = !isSavedFor(fields) ? [] : planningView([{ ...fields, id: replaceId ?? 'new-expense' }], settings.payday);
     return previewExpense(
       withPayments(ownPlanning, log, settings.payday),
       log,

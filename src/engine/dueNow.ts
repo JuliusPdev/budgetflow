@@ -27,7 +27,7 @@ export function dueBeforeNextPaycheck(
   nextPaycheck: Day,
 ): DueExpense[] {
   return expenses
-    .filter((expense) => expense.done === undefined && !isOverdue(expense, today))
+    .filter((expense) => expense.done === undefined && expense.undated !== true && !isOverdue(expense, today))
     .filter((expense) => {
       const day = firstDueDay(expense);
       // While a paycheck is late you still live on this one, so today counts too.

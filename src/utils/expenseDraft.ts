@@ -1,4 +1,5 @@
 import type { Cents, ExpenseFields } from '../engine/types';
+import { undatedMonth } from '../engine/undated';
 
 // The expense form's logic, kept free of React so it can be tested on its own:
 // turning typed text into cents, and checking a draft before it is saved.
@@ -7,10 +8,11 @@ import type { Cents, ExpenseFields } from '../engine/types';
 export interface Draft {
   name: string;
   amount: string;
-  /** How precise the due timing is: just a month, or an exact day. */
-  dueMode: 'month' | 'date';
+  /** How precise the due timing is: just a month, an exact day, or only a year for now. */
+  dueMode: 'month' | 'date' | 'year';
   dueMonth: string;
   dueDate: string;
+  dueYear: string;
   /** Saved for over the coming paychecks, or paid straight from the paycheck it falls in. */
   payment: 'ahead' | 'fromPaycheck';
 }
@@ -19,7 +21,7 @@ export type DraftField = keyof Draft;
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
 /** Fields in screen order, so the first problem can receive focus. */
-export const DRAFT_FIELD_ORDER: DraftField[] = ['name', 'amount', 'dueMonth', 'dueDate'];
+export const DRAFT_FIELD_ORDER: DraftField[] = ['name', 'amount', 'dueMonth', 'dueDate', 'dueYear'];
 
 const AMOUNT_PATTERN = /^\d+([.,]\d{1,2})?$/;
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -41,8 +43,8 @@ export function centsToInputText(cents: Cents): string {
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
 }
 
-/** A fresh draft, or one filled in from an existing expense. */
-export function draftFrom(existing: ExpenseFields | undefined): Draft {
+/** A fresh draft, or one filled in from an existing expense. `defaultYear` is offered for "No date yet". */
+export function draftFrom(existing: ExpenseFields | undefined, defaultYear = ''): Draft {
   if (existing === undefined) {
     return {
       name: '',
@@ -50,15 +52,18 @@ export function draftFrom(existing: ExpenseFields | undefined): Draft {
       dueMode: 'month',
       dueMonth: '',
       dueDate: '',
+      dueYear: defaultYear,
       payment: 'ahead',
     };
   }
   return {
     name: existing.name,
     amount: centsToInputText(existing.targetCents),
-    dueMode: existing.dueDate === undefined ? 'month' : 'date',
-    dueMonth: existing.dueMonth,
+    dueMode: existing.undated === true ? 'year' : existing.dueDate === undefined ? 'month' : 'date',
+    // An undated one's month is only a stand-in: pick a real one yourself.
+    dueMonth: existing.undated === true ? '' : existing.dueMonth,
     dueDate: existing.dueDate ?? '',
+    dueYear: existing.dueMonth.slice(0, 4),
     payment: existing.fromPaycheck === true ? 'fromPaycheck' : 'ahead',
   };
 }
@@ -84,6 +89,10 @@ export function validateDraft(draft: Draft): DraftResult {
     errors.dueDate = 'Pick the day it\'s due, like 2027-01-28';
   }
 
+  if (draft.dueMode === 'year' && !/^\d{4}$/.test(draft.dueYear)) {
+    errors.dueYear = 'Pick the year';
+  }
+
   if (Object.keys(errors).length > 0 || targetCents === null) {
     return { ok: false, errors };
   }
@@ -93,9 +102,12 @@ export function validateDraft(draft: Draft): DraftResult {
       name,
       targetCents,
       // An exact date decides the month; "Month" mode clears any earlier date.
-      dueMonth: draft.dueMode === 'date' ? draft.dueDate.slice(0, 7) : draft.dueMonth,
+      dueMonth: draft.dueMode === 'date' ? draft.dueDate.slice(0, 7) : draft.dueMode === 'year' ? undatedMonth(draft.dueYear) : draft.dueMonth,
       dueDate: draft.dueMode === 'date' ? draft.dueDate : undefined,
-      ...(draft.payment === 'fromPaycheck' ? { fromPaycheck: true as const } : {}),
+      // Both always named, even when off: an edit is laid over the saved expense,
+      // so a mark that's merely left out would stay on.
+      fromPaycheck: draft.payment === 'fromPaycheck' && draft.dueMode !== 'year' ? true : undefined,
+      undated: draft.dueMode === 'year' ? true : undefined,
     },
   };
 }

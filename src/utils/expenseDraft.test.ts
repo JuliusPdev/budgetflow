@@ -30,6 +30,7 @@ describe('validateDraft', () => {
     dueMode: 'month',
     dueMonth: '2027-03',
     dueDate: '',
+  dueYear: '',
     payment: 'ahead',
   };
 
@@ -83,5 +84,20 @@ describe('validateDraft', () => {
 
     const missingDay = validateDraft({ ...good, dueMode: 'date', dueDate: '' });
     expect(!missingDay.ok && missingDay.errors.dueDate).toMatch(/Pick the day/);
+  });
+
+  it('without a date keeps only the year, and gives it back when edited', () => {
+    const result = validateDraft({ ...good, dueMode: 'year', dueYear: '2027', dueMonth: '2027-03', payment: 'fromPaycheck' });
+    // Which paycheck pays for it can't be known yet.
+    expect(result.ok && [result.fields.dueMonth, result.fields.undated, result.fields.fromPaycheck]).toEqual(['2027-12', true, undefined]);
+    if (!result.ok) return;
+    expect(draftFrom(result.fields)).toMatchObject({ dueMode: 'year', dueYear: '2027', dueMonth: '' });
+    expect(validateDraft({ ...good, dueMode: 'year', dueYear: '' })).toMatchObject({ ok: false, errors: { dueYear: 'Pick the year' } });
+  });
+
+  it('switches marks off when an edit is laid over the saved expense', () => {
+    const saved = { name: 'Made-up', targetCents: 100, dueMonth: '2027-12', undated: true as const, fromPaycheck: true as const };
+    const edit = validateDraft({ ...good, dueMode: 'month', dueMonth: '2027-05', payment: 'ahead' });
+    expect(edit.ok && { ...saved, ...edit.fields }).toMatchObject({ dueMonth: '2027-05', undated: undefined, fromPaycheck: undefined });
   });
 });

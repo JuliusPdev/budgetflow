@@ -46,7 +46,7 @@ describe('envelope store', () => {
     const datedTrip: Expense = { ...trip, id: 'dated', dueDate: '2027-03-14' };
     const doneTrip: Expense = { ...trip, id: 'done', done: { date: '2026-11-21', costCents: 45_000, paymentId: 'paid' } };
     const data: BudgetData = {
-      envelopes: [trip, datedTrip, doneTrip],
+      envelopes: [trip, datedTrip, doneTrip, { ...trip, id: 'someday', dueMonth: '2027-12', undated: true }],
       log: [setAside, correction, paycheck, withdrawal, payment, { ...payment, id: 'spent', amountCents: 0, fromSpendingCents: 4_000 }],
       settings: { payday: 21 },
     };
@@ -82,6 +82,7 @@ describe('envelope store', () => {
       { version: 8, envelopes: [{ ...trip, done: { date: '2026-11-21', costCents: -1 } }], log: [], settings: { payday: 1 } },
       { version: 9, envelopes: [trip], log: [{ ...paycheck, closes: { paycheck: '2026-10', totalCents: 100, lines: [{ id: 'trip', cents: 100 }] } }], settings: { payday: 1 } },
       { version: 10, envelopes: [{ ...trip, fromPaycheck: 'yes' }], log: [], settings: { payday: 1 } },
+      { version: 10, envelopes: [{ ...trip, undated: true, dueDate: '2027-03-14' }], log: [], settings: { payday: 1 } },
       { version: 10, envelopes: [trip], log: [], settings: { payday: 1, usualPayCents: 2600.5 } },
       { version: 10, envelopes: [trip], log: [], settings: { payday: 1, fixedCosts: [{ id: 'r', name: 'Rent', amountCents: -1 }] } },
       { version: 10, envelopes: [trip], log: [], settings: { payday: 1, fixedCosts: 'rent' } },

@@ -4,10 +4,11 @@ import type { ExpenseProgress } from '../engine/payments';
 import type { Day, Expense, ExpenseFields, Month } from '../engine/types';
 import type { YearBudget } from '../engine/yearBudget';
 import { loadExpensesView, saveExpensesView, type ExpensesView } from '../storage/preferences';
-import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, shortDue } from '../utils/expenseOverview';
+import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, openExpenses, shortDue } from '../utils/expenseOverview';
 import { formatEuros } from '../utils/format';
 import { ExpenseForm } from './ExpenseForm';
 import { DoneRow } from './ExpenseList';
+import { ExpenseActions } from './ExpenseActions';
 import { ExpensesCalendar } from './ExpensesCalendar';
 import { YearBudgets } from './YearBudgets';
 
@@ -167,6 +168,7 @@ export function ExpensesPage({
       {count > 0 && view === 'calendar' && (
         <ExpensesCalendar
           months={expenseCalendar(expenses, today)}
+          undated={openExpenses(expenses).filter((expense) => expense.undated === true)}
           progress={progress}
           today={today}
           onPay={onPay}
@@ -185,9 +187,9 @@ export function ExpensesPage({
             <span>Amount</span>
           </p>
           <ul>
-            {expenseTable(expenses, today).map(({ expense, newYear, newMonth, day, isOverdue }) => (
-              <li key={expense.id} className={newMonth === undefined ? undefined : 'expense-table-month'}>
-                {newYear !== undefined && <p className="expense-table-year">{newYear}</p>}
+            {expenseTable(expenses, today).map(({ expense, newYear, newMonth, day, isOverdue, undatedHeading }) => (
+              <li key={expense.id} className={newMonth === undefined && undatedHeading === undefined ? undefined : 'expense-table-month'}>
+                {(newYear ?? undatedHeading) !== undefined && <p className="expense-table-year">{newYear ?? undatedHeading}</p>}
                 {editing === expense.id ? (
                   renderForm(expense)
                 ) : (
@@ -211,17 +213,7 @@ export function ExpensesPage({
                       <div className="expense-table-open">
                         <p>{expenseLine(expense, progress[expense.id], today)}</p>
                         <div className="expense-table-actions">
-                          <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>
-                            Pay
-                          </button>
-                          <button
-                            type="button"
-                            className="button-text"
-                            onClick={() => startEditing(expense.id)}
-                            aria-label={`Edit ${expense.name}`}
-                          >
-                            Edit
-                          </button>
+                          <ExpenseActions expense={expense} onPay={onPay} onEdit={startEditing} />
                         </div>
                       </div>
                     )}

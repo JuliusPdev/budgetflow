@@ -8,8 +8,9 @@ import { formatDayShort, formatDue, formatEuros, formatMonthShort } from './form
 // What the phone says about your expenses: the short line under each name, and
 // the totals for the whole list. Kept apart from the screens so it can be tested.
 
-/** The day it counts from when sorting: a month on its own means its 1st. */
+/** The day it counts from when sorting: a month on its own means its 1st, no date the end of its year. */
 function sortDay(expense: Expense): Day {
+  if (expense.undated === true) return `${expense.dueMonth}-99`;
   return expense.dueDate ?? `${expense.dueMonth}-01`;
 }
 
@@ -29,6 +30,7 @@ export function finishedExpenses(expenses: Expense[]): Expense[] {
 
 /** "25 Jan" or "Apr"; with its year once the month's name alone could mean two different ones. */
 export function shortDue(expense: Expense, today: Day): string {
+  if (expense.undated === true) return formatDue(expense);
   const [year, month] = expense.dueMonth.split('-').map(Number);
   const [thisYear, thisMonth] = today.split('-').map(Number);
   const monthsAhead = (year - thisYear) * 12 + month - thisMonth;
@@ -39,6 +41,7 @@ export function shortDue(expense: Expense, today: Day): string {
 /** The line under an expense's name: when it's due and what's still missing. */
 export function expenseLine(expense: Expense, progress: ExpenseProgress | undefined, today: Day): string {
   const due = isOverdue(expense, today) ? `was due ${shortDue(expense, today)}` : shortDue(expense, today);
+  if (expense.undated === true) return 'No date yet, so nothing is saved for it';
   if (expense.fromPaycheck === true) return `${due} · from your pay`;
   const paidCents = progress?.paidCents ?? 0;
   const toGoCents = Math.max(0, expense.targetCents - (progress?.coveredCents ?? 0));
@@ -80,6 +83,8 @@ export interface ExpenseTableRow {
   /** "25"; missing when only the month is known. */
   day?: string;
   isOverdue: boolean;
+  /** "Sometime in 2027", on the first of a year's expenses without a date. */
+  undatedHeading?: string;
 }
 
 /** Your open expenses as table lines, soonest first. */
@@ -89,13 +94,18 @@ export function expenseTable(expenses: Expense[], today: Day): ExpenseTableRow[]
   return openExpenses(expenses).map((expense) => {
     const { dueMonth, dueDate } = expense;
     const startsYear = dueMonth.slice(0, 4) !== year;
-    const startsMonth = dueMonth !== month;
+    const isUndated = expense.undated === true;
+    // Told apart from that year's December, which it stands in for.
+    const group = isUndated ? `${dueMonth} undated` : dueMonth;
+    const startsMonth = group !== month;
     year = dueMonth.slice(0, 4);
-    month = dueMonth;
+    month = group;
     return {
       expense,
-      ...(startsYear ? { newYear: year } : {}),
-      ...(startsMonth ? { newMonth: formatMonthShort(dueMonth).split(' ')[0] } : {}),
+      // The heading below names the year already.
+      ...(startsYear && !isUndated ? { newYear: year } : {}),
+      ...(startsMonth && isUndated ? { undatedHeading: `Sometime in ${year}` } : {}),
+      ...(startsMonth && !isUndated ? { newMonth: formatMonthShort(dueMonth).split(' ')[0] } : {}),
       ...(dueDate === undefined ? {} : { day: String(Number(dueDate.slice(8, 10))) }),
       isOverdue: isOverdue(expense, today),
     };
@@ -129,7 +139,7 @@ function weekdayOf(day: Day): number {
  * It starts earlier when something overdue is still open.
  */
 export function expenseCalendar(expenses: Expense[], today: Day): CalendarMonth[] {
-  const open = openExpenses(expenses);
+  const open = openExpenses(expenses).filter((expense) => expense.undated !== true);
   const thisMonth = today.slice(0, 7);
   // An expense for this month as a whole isn't overdue: it doesn't bring back the past weeks.
   const start = open.filter((expense) => isOverdue(expense, today)).reduce((earliest, expense) => (sortDay(expense) < earliest ? sortDay(expense) : earliest), today);

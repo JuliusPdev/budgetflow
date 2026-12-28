@@ -104,3 +104,25 @@ describe('the calendar', () => {
     expect(expenseCalendar([{ ...laptop, dueMonth: '2026-12' }], TODAY)[0].weeks).toHaveLength(1);
   });
 });
+
+describe('expenses without a date', () => {
+  const japan: Expense = { id: 'japan', name: 'Japan', targetCents: 200_000, dueMonth: '2027-12', undated: true };
+  const december: Expense = { id: 'december', name: 'Zoo', targetCents: 2_000, dueMonth: '2027-12' };
+  const far: Expense = { ...laptop, id: 'far', dueMonth: '2028-01' };
+
+  it('come at the end of their year, under their own heading', () => {
+    const rows = expenseTable([japan, far, december, trip], TODAY);
+    expect(rows.map(({ expense, newYear, newMonth, undatedHeading }) => [expense.id, newYear, newMonth, undatedHeading])).toEqual([
+      ['trip', '2027', 'Jan', undefined],
+      ['december', undefined, 'Dec', undefined],
+      ['japan', undefined, undefined, 'Sometime in 2027'],
+      ['far', '2028', 'Jan', undefined],
+    ]);
+  });
+
+  it('are on no day of the calendar', () => {
+    const months = expenseCalendar([japan], TODAY);
+    expect(months).toHaveLength(12);
+    expect(months.every(({ anyDay, weeks }) => anyDay.length === 0 && weeks.flat().every(({ expenses }) => expenses.length === 0))).toBe(true);
+  });
+});

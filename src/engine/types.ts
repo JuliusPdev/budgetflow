@@ -60,6 +60,11 @@ export interface Expense {
    * It stays out of the plan and the pot, and only adds to that paycheck's load.
    */
   fromPaycheck?: true;
+  /**
+   * No date yet, only a year: `dueMonth` is then that year's December. It counts
+   * towards the year's budget, but nothing is saved for it until it gets a date.
+   */
+  undated?: true;
 }
 
 /**

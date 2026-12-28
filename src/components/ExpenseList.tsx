@@ -6,6 +6,7 @@ import type { ExpenseProgress } from '../engine/payments';
 import type { Cents, DoneStamp, Expense, ExpenseFields, Month } from '../engine/types';
 import { fundingMonth, DEFAULT_PAYDAY, paycheckDates } from '../engine/timing';
 import { formatDayShort, formatDue, formatEuros } from '../utils/format';
+import { ExpenseActions } from './ExpenseActions';
 import { ExpenseForm } from './ExpenseForm';
 import { FillUpAxis, FillUpBar, FillUpDoneBar, LanesFooter, LanesHeader } from './FillUpBar';
 
@@ -76,6 +77,7 @@ export function ExpenseList({
       Number(a.done !== undefined) - Number(b.done !== undefined) ||
       (b.done?.date ?? '').localeCompare(a.done?.date ?? '') ||
       a.dueMonth.localeCompare(b.dueMonth) ||
+      Number(a.undated === true) - Number(b.undated === true) ||
       a.name.localeCompare(b.name),
   );
 
@@ -274,7 +276,9 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
   // What's paid already; the rest of the text is about what's still to pay.
   const paid = isPaidInFull ? ['paid in full'] : paidCents > 0 ? [`${formatEuros(paidCents)}\u00a0paid`] : [];
   // With a bar, its dots already show the paydays, so the text stays short.
-  const details = fromPaycheck
+  const details = envelope.undated === true
+    ? [formatEuros(envelope.targetCents), formatDue(envelope), 'not saved for until it has a date']
+    : fromPaycheck
     ? [
         formatEuros(envelope.targetCents),
         `due ${formatDue(envelope)}`,
@@ -313,12 +317,7 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
         </div>
       )}
       <div className="expense-actions">
-        <button type="button" className="button-text" onClick={onPay} aria-label={`Pay for ${envelope.name}`}>
-          Pay
-        </button>
-        <button type="button" className="button-text" onClick={onEdit} aria-label={`Edit ${envelope.name}`}>
-          Edit
-        </button>
+        <ExpenseActions expense={envelope} onPay={onPay} onEdit={onEdit} />
         <button
           type="button"
           className="button-text button-text--danger"

@@ -10,8 +10,8 @@ interface ExpenseImpactProps {
   paycheckLabel: (month: Month) => string;
   /** "paycheck" with a payday set, "month" without. */
   unit: 'paycheck' | 'month';
-  /** Paid straight from a paycheck: never saved for, so the pot has nothing to do with it. */
-  fromPaycheck?: boolean;
+  /** Paid straight from a paycheck, or without a date yet: the pot has nothing to do with it. */
+  notSavedFor?: boolean;
 }
 
 function range(from: string, to: string): string {
@@ -23,7 +23,7 @@ function range(from: string, to: string): string {
  * form: this paycheck, later paychecks, and the expense's own share. Like
  * "What it costs you" when taking money out: nothing changes until you save.
  */
-export function ExpenseImpact({ preview, paycheckLabel, unit, fromPaycheck = false }: ExpenseImpactProps) {
+export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = false }: ExpenseImpactProps) {
   if (preview === null) {
     return (
       <section className="cost-preview expense-impact" aria-live="polite">
@@ -46,7 +46,7 @@ export function ExpenseImpact({ preview, paycheckLabel, unit, fromPaycheck = fal
 
       {nothingChanges ? (
         <p className="cost-notes">
-          {fromPaycheck ? "It isn't saved for, so your plan doesn't change." : "Your pot already covers it. Your plan doesn't change."}
+          {notSavedFor ? "It isn't saved for, so your plan doesn't change." : "Your pot already covers it. Your plan doesn't change."}
         </p>
       ) : (
         <>

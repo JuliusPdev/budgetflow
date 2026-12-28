@@ -6,7 +6,8 @@ import type { Day, Expense } from './types';
 
 /** Has its date passed? A month-only expense is overdue once its month is over. */
 export function isOverdue(expense: Expense, today: Day): boolean {
-  if (expense.done !== undefined) return false;
+  // Without a date there is nothing to be late for.
+  if (expense.done !== undefined || expense.undated === true) return false;
   return expense.dueDate !== undefined ? expense.dueDate < today : expense.dueMonth < today.slice(0, 7);
 }
 

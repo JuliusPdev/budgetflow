@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dueBeforeNextPaycheck } from './dueNow';
+import { isOverdue } from './overdue';
 import type { Expense } from './types';
 
 // Made-up expenses; today is 28 Dec 2026 and the next paycheck comes on 23 Jan.
@@ -42,4 +43,10 @@ describe('due before the next paycheck', () => {
   it('still shows what is due today while the next paycheck is late', () => {
     expect(ids([make('today', '2027-01', '25'), make('tomorrow', '2027-01', '26')], 0, '2027-01-25')).toEqual(['today']);
   });
+});
+
+it('never lists or calls overdue an expense without a date', () => {
+  const someday = make('someday', '2026-12', undefined, { undated: true });
+  expect(ids([someday])).toEqual([]);
+  expect(isOverdue(someday, '2028-05-01')).toBe(false);
 });

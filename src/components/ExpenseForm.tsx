@@ -29,6 +29,18 @@ interface ExpenseFormProps {
   paycheckLabel?: (month: Month) => string;
 }
 
+/** The years to choose from without a date: this one and the next two, plus the one it has. */
+function yearChoices(current: string): string[] {
+  const thisYear = new Date().getFullYear();
+  return [...new Set([thisYear, thisYear + 1, thisYear + 2].map(String).concat(current === '' ? [] : [current]))].sort();
+}
+
+/** In December you're mostly planning the next year. */
+function likelyYear(): string {
+  const now = new Date();
+  return String(now.getFullYear() + (now.getMonth() === 11 ? 1 : 0));
+}
+
 /** Add or edit one expense. Nothing is saved until the draft passes its checks. */
 export function ExpenseForm({
   initial,
@@ -40,7 +52,7 @@ export function ExpenseForm({
   previewFor,
   paycheckLabel,
 }: ExpenseFormProps) {
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(initial));
+  const [draft, setDraft] = useState<Draft>(() => draftFrom(initial, likelyYear()));
   const [errors, setErrors] = useState<DraftErrors>({});
   const formId = useId();
 
@@ -74,6 +86,11 @@ export function ExpenseForm({
         amount: `You've already paid ${formatEuros(paidCents)} towards it, so enter at least that. If it cost less in the end, tap Pay and tick that it's finished.`,
       });
       document.getElementById(fieldId('amount'))?.focus();
+      return;
+    }
+    if (result.fields.undated === true && paidCents > 0) {
+      setErrors({ dueYear: `You've already paid ${formatEuros(paidCents)} towards it, so it needs a month or a date.` });
+      document.getElementById(fieldId('dueYear'))?.focus();
       return;
     }
     onSave(result.fields);
@@ -140,7 +157,7 @@ export function ExpenseForm({
       <fieldset className="field field--wide due-field">
         <legend>When is it due?</legend>
         <div className="choice-toggle">
-          {(['month', 'date'] as const).map((mode) => (
+          {(['month', 'date', 'year'] as const).map((mode) => (
             <label key={mode} className="choice">
               <input
                 type="radio"
@@ -148,7 +165,7 @@ export function ExpenseForm({
                 checked={draft.dueMode === mode}
                 onChange={() => setField('dueMode', mode)}
               />
-              <span>{mode === 'month' ? 'Month' : 'Exact date'}</span>
+              <span>{mode === 'month' ? 'Month' : mode === 'date' ? 'Exact date' : 'No date yet'}</span>
             </label>
           ))}
         </div>
@@ -164,6 +181,18 @@ export function ExpenseForm({
             />
             <p className="field-hint">Counts as needed when the month starts. Not sure of the week? Pick its first day.</p>
             {errorFor('dueMonth')}
+          </>
+        ) : draft.dueMode === 'year' ? (
+          <>
+            <select {...inputProps('dueYear')} aria-label="Year" value={draft.dueYear} onChange={(event) => setField('dueYear', event.target.value)}>
+              {yearChoices(draft.dueYear).map((year) => (
+                <option key={year} value={year}>
+                  Sometime in {year}
+                </option>
+              ))}
+            </select>
+            <p className="field-hint">It counts towards that year's budget. Nothing is saved for it until you give it a month or a date.</p>
+            {errorFor('dueYear')}
           </>
         ) : (
           <>
@@ -185,6 +214,8 @@ export function ExpenseForm({
         )}
       </fieldset>
 
+      {/* How it's paid only matters once there's a paycheck it falls in. */}
+      {draft.dueMode !== 'year' && (
       <fieldset className="field field--wide payment-field">
         <legend>How do you pay for it?</legend>
         <div className="choice-toggle">
@@ -206,6 +237,7 @@ export function ExpenseForm({
             : "Not saved for: it comes out of that paycheck's pay and leaves your plan as it is."}
         </p>
       </fieldset>
+      )}
 
       {previewFor !== undefined && paycheckLabel !== undefined && (
         <div className="field--wide">
@@ -213,7 +245,7 @@ export function ExpenseForm({
             preview={preview}
             paycheckLabel={paycheckLabel}
             unit={payday === DEFAULT_PAYDAY ? 'month' : 'paycheck'}
-            fromPaycheck={draft.payment === 'fromPaycheck'}
+            notSavedFor={draft.payment === 'fromPaycheck' || draft.dueMode === 'year'}
           />
         </div>
       )}

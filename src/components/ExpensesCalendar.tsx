@@ -4,9 +4,12 @@ import { isOverdue } from '../engine/overdue';
 import type { Day, Expense, Month } from '../engine/types';
 import { expenseLine, type CalendarMonth } from '../utils/expenseOverview';
 import { formatDayLong, formatEuros, formatMonthLong, formatMonthShort } from '../utils/format';
+import { ExpenseActions } from './ExpenseActions';
 
 interface ExpensesCalendarProps {
   months: CalendarMonth[];
+  /** Without a date, so not on any day: listed above the months. */
+  undated: Expense[];
   progress: Record<string, ExpenseProgress>;
   today: Day;
   onPay: (id: string) => void;
@@ -26,7 +29,7 @@ function monthTitle(month: Month): string {
 }
 
 /** Your expenses on their days, month after month. Tapping a day opens it below its week. */
-export function ExpensesCalendar({ months, progress, today, onPay, editing, onEditingChange, renderForm }: ExpensesCalendarProps) {
+export function ExpensesCalendar({ months, undated, progress, today, onPay, editing, onEditingChange, renderForm }: ExpensesCalendarProps) {
   // The open day ("2027-01-25"), or the open month's "Any day" line ("2027-04").
   const [open, setOpen] = useState<string | null>(null);
 
@@ -60,12 +63,7 @@ export function ExpensesCalendar({ months, progress, today, onPay, editing, onEd
                 </p>
                 <p className="calendar-details-line">{expenseLine(expense, progress[expense.id], today)}</p>
                 <div className="expense-table-actions">
-                  <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>
-                    Pay
-                  </button>
-                  <button type="button" className="button-text" onClick={() => onEditingChange(expense.id)} aria-label={`Edit ${expense.name}`}>
-                    Edit
-                  </button>
+                  <ExpenseActions expense={expense} onPay={onPay} onEdit={onEditingChange} />
                 </div>
               </>
             )}
@@ -75,8 +73,32 @@ export function ExpensesCalendar({ months, progress, today, onPay, editing, onEd
     );
   }
 
+  const undatedYears = [...new Set(undated.map((expense) => expense.dueMonth.slice(0, 4)))];
+
+  /** A line for expenses that belong to no single day, and their details once opened. */
+  function renderLine(key: string, label: string, expenses: Expense[]) {
+    return (
+      <div key={key}>
+        <button type="button" className="calendar-any-day" aria-expanded={open === key} onClick={() => toggle(key)}>
+          {renderDots(expenses)}
+          <span>
+            <span className="calendar-any-day-label">{label}</span> {expenses.map((expense) => expense.name).join(', ')}
+          </span>
+        </button>
+        {open === key && renderDetails(expenses)}
+      </div>
+    );
+  }
+
   return (
     <div className="calendar">
+      {undatedYears.map((year) =>
+        renderLine(
+          `undated-${year}`,
+          `Sometime in ${year}`,
+          undated.filter((expense) => expense.dueMonth.startsWith(year)),
+        ),
+      )}
       <div className="calendar-week calendar-weekdays" aria-hidden="true">
         {WEEKDAYS.map((weekday) => (
           <span key={weekday}>{weekday}</span>
@@ -90,17 +112,7 @@ export function ExpensesCalendar({ months, progress, today, onPay, editing, onEd
               {monthTitle(month)}
             </h2>
           </div>
-          {anyDay.length > 0 && (
-            <>
-              <button type="button" className="calendar-any-day" aria-expanded={open === month} onClick={() => toggle(month)}>
-                {renderDots(anyDay)}
-                <span>
-                  <span className="calendar-any-day-label">Any day</span> {anyDay.map((expense) => expense.name).join(', ')}
-                </span>
-              </button>
-              {open === month && renderDetails(anyDay)}
-            </>
-          )}
+          {anyDay.length > 0 && renderLine(month, 'Any day', anyDay)}
           {weeks.map((week) => {
             const openDay = week.find(({ day, expenses }) => day === open && expenses.length > 0);
             return (

@@ -43,8 +43,9 @@ export function formatDayShort(day: Day): string {
   return shortDayFormat.format(dayToDate(day));
 }
 
-/** When an expense is due, as precisely as it was entered: "5 Dec 2026" or "Dec 2026". */
+/** When an expense is due, as precisely as it was entered: "5 Dec 2026", "Dec 2026" or "sometime in 2026". */
 export function formatDue(envelope: Expense): string {
+  if (envelope.undated === true) return `sometime in ${envelope.dueMonth.slice(0, 4)}`;
   return envelope.dueDate === undefined
     ? formatMonthShort(envelope.dueMonth)
     : dayWithYearFormat.format(dayToDate(envelope.dueDate));
