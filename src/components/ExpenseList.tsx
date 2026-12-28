@@ -17,8 +17,6 @@ interface ExpenseListProps {
   progress: Record<string, ExpenseProgress>;
   /** Opens the Pay window for an expense. */
   onPay: (id: string) => void;
-  /** Opens the Done window for an expense. */
-  onDone: (id: string) => void;
   /** Makes a done expense open again. */
   onReopen: (id: string) => void;
   /** The payment or Done just made, with a way to undo it; null when there's none to show. */
@@ -55,7 +53,6 @@ export function ExpenseList({
   sharesById,
   progress,
   onPay,
-  onDone,
   onReopen,
   lastAction,
   payday,
@@ -214,7 +211,6 @@ export function ExpenseList({
                   paidCents={progress[envelope.id]?.paidCents ?? 0}
                   spentCents={progress[envelope.id]?.fromSpendingCents ?? 0}
                   onPay={() => onPay(envelope.id)}
-                  onDone={() => onDone(envelope.id)}
                   onReopen={() => onReopen(envelope.id)}
                   onEdit={() => openFormFor(envelope.id)}
                   onDelete={() => handleDelete(envelope)}
@@ -247,7 +243,6 @@ interface ExpenseRowProps {
   spentCents: Cents;
   payday: number;
   onPay: () => void;
-  onDone: () => void;
   onReopen: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -256,7 +251,7 @@ interface ExpenseRowProps {
   labelled: boolean;
 }
 
-function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay, onDone, onReopen, onEdit, onDelete, fillUp, labelled }: ExpenseRowProps) {
+function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay, onReopen, onEdit, onDelete, fillUp, labelled }: ExpenseRowProps) {
   if (envelope.done !== undefined) {
     const doneOnRuler = labelled ? fillUp?.view.done[envelope.id] : undefined;
     return (
@@ -318,13 +313,8 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
         </div>
       )}
       <div className="expense-actions">
-        {!isPaidInFull && !fromPaycheck && (
-          <button type="button" className="button-text" onClick={onPay} aria-label={`Pay towards ${envelope.name}`}>
-            Pay
-          </button>
-        )}
-        <button type="button" className="button-text" onClick={onDone} aria-label={`Mark ${envelope.name} as done`}>
-          Done
+        <button type="button" className="button-text" onClick={onPay} aria-label={`Pay for ${envelope.name}`}>
+          Pay
         </button>
         <button type="button" className="button-text" onClick={onEdit} aria-label={`Edit ${envelope.name}`}>
           Edit

@@ -22,7 +22,6 @@ import { periodStatus, shareByRule } from './engine/period';
 import { currentPeriod } from './engine/paychecks';
 import { DEFAULT_PAYDAY, paycheckDates, periodMonth, planningView } from './engine/timing';
 import { PaycheckStrip } from './components/PaycheckStrip';
-import { DoneDialog } from './components/DoneDialog';
 import { OverdueNotes } from './components/OverdueNotes';
 import { PayDialog, type PayDetails } from './components/PayDialog';
 import type { ClosedPaycheck, Expense, ExpenseFields, LogEntry } from './engine/types';
@@ -272,18 +271,15 @@ export default function App() {
     );
   }
 
-  // Which expense the Pay window is open for, if any.
-  const [payingFor, setPayingFor] = useState<string | null>(null);
-  // Which expense the Done window is open for, if any.
-  const [finishingFor, setFinishingFor] = useState<string | null>(null);
+  // Which expense the Pay window is open for, if any, and whether it starts as finished.
+  const [payingFor, setPayingFor] = useState<{ id: string; startFinished: boolean } | null>(null);
   // The payment or Done just made, so it can be undone right away.
   const [lastAction, setLastAction] = useState<
     | { kind: 'payment'; id: string; expenseId: string; name: string; amountCents: number; targetBeforeCents?: number }
     | { kind: 'done'; expenseId: string; name: string }
     | null
   >(null);
-  const payingExpense = savedEnvelopes.find((envelope) => envelope.id === payingFor);
-  const finishingExpense = savedEnvelopes.find((envelope) => envelope.id === finishingFor);
+  const payingExpense = savedEnvelopes.find((envelope) => envelope.id === payingFor?.id);
   /** What a payment towards an expense would change, before saving. */
   function previewPayFor(envelopeId: string, { split, date, targetAfterCents }: PayDetails): PaymentPreview {
     const payment = {
@@ -324,7 +320,7 @@ export default function App() {
     }
     if (savedEnvelopes.find((envelope) => envelope.id === lastAction.expenseId)?.done === undefined) return null;
     return {
-      text: `Marked ${lastAction.name} as done.`,
+      text: `${lastAction.name} is finished.`,
       onUndo: () => {
         reopen(lastAction.expenseId);
         setLastAction(null);
@@ -348,7 +344,7 @@ export default function App() {
     }
     const mostCents = Math.max(0, expense.targetCents - paidByOthers);
     return amountCents > mostCents
-      ? `That's more than the ${formatEuros(mostCents)} it can take. If ${expense.name} cost more, use Done.`
+      ? `That's more than the ${formatEuros(mostCents)} it can take. If ${expense.name} cost more, add the rest with Pay.`
       : null;
   }
   /** A paycheck by its payday, "21 Dec"; plain months without a payday. */
@@ -372,11 +368,12 @@ export default function App() {
   }
 
   function openPay(id: string): void {
-    setPayingFor(id);
+    setPayingFor({ id, startFinished: false });
     setLastAction(null);
   }
-  function openDone(id: string): void {
-    setFinishingFor(id);
+  /** "It's over": the same window, already ticked as finished. */
+  function openFinish(id: string): void {
+    setPayingFor({ id, startFinished: true });
     setLastAction(null);
   }
   function reopenExpense(id: string): void {
@@ -395,7 +392,6 @@ export default function App() {
         sharesById={shownShares}
         progress={progress}
         onPay={openPay}
-        onDone={openDone}
         onReopen={reopenExpense}
         lastAction={undoBar()}
         payday={settings.payday}
@@ -445,7 +441,6 @@ export default function App() {
               onBack={expensesPage.close}
               onAdd={openAddForm}
               onPay={openPay}
-              onDone={openDone}
               onReopen={reopenExpense}
               onUpdate={updateEnvelope}
               onRemove={removeEnvelope}
@@ -506,7 +501,7 @@ export default function App() {
                     <OverdueNotes
                       overdue={overdueExpenses(savedEnvelopes, today)}
                       today={today}
-                      onDone={openDone}
+                      onDone={openFinish}
                       onMove={(id, due) => updateEnvelope(id, due.dueDate === undefined ? { dueMonth: due.dueMonth } : due)}
                     />
                   )}
@@ -638,9 +633,12 @@ export default function App() {
             <PayDialog
               expense={payingExpense}
               paidCents={progress[payingExpense.id]?.paidCents ?? 0}
-              potCents={pot}
+              // Paid straight from a paycheck: its money was never in the pot.
+              potCents={payingExpense.fromPaycheck === true ? 0 : pot}
               today={today}
-              previewFor={(details) => previewPayFor(payingExpense.id, details)}
+              startFinished={payingFor?.startFinished === true}
+              previewPay={(details) => previewPayFor(payingExpense.id, details)}
+              previewFinish={({ costCents, date, extraFrom }) => previewDoneFor(payingExpense, costCents, date, extraFrom)}
               paycheckLabel={nameOfPaycheck}
               unit={hasPayday ? 'paycheck' : 'month'}
               onPay={({ split, date, targetAfterCents }, note) => {
@@ -663,26 +661,13 @@ export default function App() {
                   ...(targetAfterCents === undefined ? {} : { targetBeforeCents: payingExpense.targetCents }),
                 });
               }}
-              onClose={() => setPayingFor(null)}
-            />
-          )}
-          {finishingExpense !== undefined && (
-            <DoneDialog
-              expense={finishingExpense}
-              paidCents={progress[finishingExpense.id]?.paidCents ?? 0}
-              potCents={finishingExpense.fromPaycheck === true ? 0 : pot}
-              today={today}
-              previewFor={(costCents, date, extraFrom) => previewDoneFor(finishingExpense, costCents, date, extraFrom)}
-              paycheckLabel={nameOfPaycheck}
-              unit={hasPayday ? 'paycheck' : 'month'}
-              onDone={(costCents, date, extraFrom) => {
-                const paidCents = progress[finishingExpense.id]?.paidCents ?? 0;
-                // Never in the pot: what it cost came from that paycheck's spending money.
-                const potForIt = finishingExpense.fromPaycheck === true ? 0 : pot;
-                finish(finishingExpense.id, date, costCents, finishSplit(finishingExpense.targetCents, paidCents, costCents, extraFrom, potForIt));
-                setLastAction({ kind: 'done', expenseId: finishingExpense.id, name: finishingExpense.name });
+              onFinish={({ costCents, date, extraFrom }, note) => {
+                const paidCents = progress[payingExpense.id]?.paidCents ?? 0;
+                const potForIt = payingExpense.fromPaycheck === true ? 0 : pot;
+                finish(payingExpense.id, date, costCents, finishSplit(payingExpense.targetCents, paidCents, costCents, extraFrom, potForIt), note);
+                setLastAction({ kind: 'done', expenseId: payingExpense.id, name: payingExpense.name });
               }}
-              onClose={() => setFinishingFor(null)}
+              onClose={() => setPayingFor(null)}
             />
           )}
         </main>

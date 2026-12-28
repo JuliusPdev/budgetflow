@@ -15,7 +15,6 @@ interface ExpensesPageProps {
   onBack: () => void;
   onAdd: () => void;
   onPay: (id: string) => void;
-  onDone: (id: string) => void;
   onReopen: (id: string) => void;
   onUpdate: (id: string, fields: ExpenseFields) => void;
   onRemove: (id: string) => void;
@@ -38,7 +37,6 @@ export function ExpensesPage({
   onBack,
   onAdd,
   onPay,
-  onDone,
   onReopen,
   onUpdate,
   onRemove,
@@ -140,13 +138,8 @@ export function ExpensesPage({
                 <div className="expense-card-bottom">
                   <p className="expense-card-line">{expenseLine(expense, progress[expense.id], today)}</p>
                   <div className="expense-card-actions">
-                    {expense.fromPaycheck !== true && (progress[expense.id]?.paidCents ?? 0) < expense.targetCents && (
-                      <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay towards ${expense.name}`}>
-                        Pay
-                      </button>
-                    )}
-                    <button type="button" className="button-text" onClick={() => onDone(expense.id)} aria-label={`Mark ${expense.name} as done`}>
-                      Done
+                    <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>
+                      Pay
                     </button>
                     <button
                       type="button"

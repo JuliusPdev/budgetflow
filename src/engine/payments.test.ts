@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { previewDone, previewPayment } from './paymentPreview';
-import { addUpParts, coverPaidFirst, lastPaymentCents, paidCentsById, progressById, splitPayment, ticksToPayments, withPayments } from './payments';
+import { addUpParts, coverPaidFirst, finishSplit, lastPaymentCents, paidCentsById, progressById, splitPayment, ticksToPayments, withPayments } from './payments';
 import { withShares } from './pot';
 import type { Expense, LogEntry, PaymentEntry } from './types';
 
@@ -192,5 +192,22 @@ describe('paying more than planned, or more than the pot holds', () => {
     const preview = previewPayment([trip], log, 1, NOVEMBER, START, payment('p', '2026-11-22', 'trip', 90_000), 90_000);
     expect(preview.potAfterCents).toBe(10_000);
     expect(preview.leftAfterCents).toBe(0);
+  });
+});
+
+describe('one Pay window for paying and finishing', () => {
+  it('takes the same out of the pot whether or not the payment finishes the expense', () => {
+    const planned = 80_000;
+    for (const pot of [0, 20_000, 100_000]) {
+      for (const paid of [0, 30_000, 80_000]) {
+        for (const now of [0, 10_000, 50_000, 95_000]) {
+          for (const extraFrom of ['pot', 'spending'] as const) {
+            const paying = splitPayment(now, planned - paid, pot, extraFrom);
+            const finishing = finishSplit(planned, paid, paid + now, extraFrom, pot);
+            expect(finishing.fromPotCents).toBe(paying.fromPotCents);
+          }
+        }
+      }
+    }
   });
 });

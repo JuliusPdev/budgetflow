@@ -83,7 +83,7 @@ export function OverdueNotes({ overdue, today, onDone, onMove }: OverdueNotesPro
             ) : (
               <div className="overdue-actions">
                 <button type="button" className="button-secondary" onClick={() => onDone(expense.id)}>
-                  Done…
+                  It's over…
                 </button>
                 <button
                   type="button"

@@ -71,7 +71,7 @@ export function ExpenseForm({
     }
     if (result.fields.targetCents < paidCents) {
       setErrors({
-        amount: `You've already paid ${formatEuros(paidCents)} towards it, so enter at least that. If it cost less in the end, use Done instead.`,
+        amount: `You've already paid ${formatEuros(paidCents)} towards it, so enter at least that. If it cost less in the end, tap Pay and tick that it's finished.`,
       });
       document.getElementById(fieldId('amount'))?.focus();
       return;

@@ -109,7 +109,13 @@ export function useEnvelopes(store: EnvelopeStore) {
    * stamp, in one change, so the screens never see one without the other.
    * Returns the payment's id, or null when the pot paid nothing more.
    */
-  function finish(id: string, date: Day, costCents: Cents, last: { fromPotCents: Cents; fromSpendingCents: Cents }): string | null {
+  function finish(
+    id: string,
+    date: Day,
+    costCents: Cents,
+    last: { fromPotCents: Cents; fromSpendingCents: Cents },
+    note = 'Done',
+  ): string | null {
     const { fromPotCents, fromSpendingCents } = last;
     const payment: PaymentEntry | null =
       fromPotCents + fromSpendingCents > 0
@@ -120,7 +126,7 @@ export function useEnvelopes(store: EnvelopeStore) {
             envelopeId: id,
             amountCents: fromPotCents,
             ...(fromSpendingCents > 0 ? { fromSpendingCents } : {}),
-            note: 'Done',
+            note,
           }
         : null;
     const done: DoneStamp = payment === null ? { date, costCents } : { date, costCents, paymentId: payment.id };
