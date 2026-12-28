@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { ExpensePreview } from '../engine/expensePreview';
 import type { ExpenseProgress } from '../engine/payments';
 import type { Cents, Day, Expense, ExpenseFields, Month } from '../engine/types';
-import { expenseLine, expensesOverview, expenseTable, finishedExpenses, shortDue } from '../utils/expenseOverview';
+import { loadExpensesView, saveExpensesView, type ExpensesView } from '../storage/preferences';
+import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, openExpenses, shortDue } from '../utils/expenseOverview';
 import { formatEuros } from '../utils/format';
 import { ExpenseForm } from './ExpenseForm';
 import { DoneRow } from './ExpenseList';
+import { ExpensesCalendar } from './ExpensesCalendar';
 
 interface ExpensesPageProps {
   expenses: Expense[];
@@ -60,12 +62,38 @@ export function ExpensesPage({
   const [lastDeleted, setLastDeleted] = useState<{ expense: Expense; index: number } | null>(null);
   // The row whose Pay and Edit are showing. One at a time keeps the table calm.
   const [openRow, setOpenRow] = useState<string | null>(null);
+  const [view, setView] = useState<ExpensesView>(loadExpensesView);
+  // The row to bring into sight after tapping its month in the calendar.
+  const jumpTo = useRef<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const { count, totalCents, coveredCents } = expensesOverview(expenses, progress);
   const finished = finishedExpenses(expenses);
 
   // A new page: screen readers continue from its title, not from the tapped box.
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
+
+  useEffect(() => {
+    if (view !== 'list' || jumpTo.current === null) return;
+    const row = document.getElementById(`expense-row-${jumpTo.current}`);
+    jumpTo.current = null;
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  }, [view]);
+
+  function changeView(next: ExpensesView): void {
+    setView(next);
+    saveExpensesView(next);
+    onEditingChange(null);
+  }
+
+  function openMonth(month: Month): void {
+    const inMonth = openExpenses(expenses).filter((expense) => expense.dueMonth === month);
+    if (inMonth.length === 0) return;
+    jumpTo.current = inMonth[0].id;
+    // Only one it can be: show its Pay and Edit right away.
+    setOpenRow(inMonth.length === 1 ? inMonth[0].id : null);
+    changeView('list');
+  }
 
   function handleDelete(expense: Expense): void {
     // Remember its position in the saved list, so Undo restores it exactly.
@@ -120,6 +148,18 @@ export function ExpensesPage({
       </div>
 
       {count > 0 && (
+        <div className="layout-toggle expenses-view-toggle" role="group" aria-label="Show your expenses as">
+          {(['list', 'calendar'] as const).map((option) => (
+            <button key={option} type="button" aria-pressed={view === option} onClick={() => changeView(option)}>
+              {option === 'list' ? 'List' : 'Calendar'}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {count > 0 && view === 'calendar' && <ExpensesCalendar years={expenseCalendar(expenses, today)} onOpenMonth={openMonth} />}
+
+      {count > 0 && view === 'list' && (
         <div className="expense-table">
           {/* The columns' names, for the eye; every row says its own amounts to screen readers. */}
           <p className="expense-table-row expense-table-head" aria-hidden="true">
@@ -155,6 +195,7 @@ export function ExpensesPage({
                   <>
                     <button
                       type="button"
+                      id={`expense-row-${expense.id}`}
                       className="expense-table-row expense-table-button"
                       aria-expanded={openRow === expense.id}
                       onClick={() => setOpenRow(openRow === expense.id ? null : expense.id)}

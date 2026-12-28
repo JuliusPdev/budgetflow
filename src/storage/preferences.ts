@@ -19,3 +19,24 @@ export function saveHideExamples(hide: boolean): void {
     // Only a preference: if the browser blocks storage, it simply isn't remembered.
   }
 }
+
+/** How the phone shows your expenses: as a table, or as a calendar of months. */
+export type ExpensesView = 'list' | 'calendar';
+
+const EXPENSES_VIEW_KEY = 'budgetflow.expensesView';
+
+export function loadExpensesView(): ExpensesView {
+  try {
+    return window.localStorage.getItem(EXPENSES_VIEW_KEY) === 'calendar' ? 'calendar' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+export function saveExpensesView(view: ExpensesView): void {
+  try {
+    window.localStorage.setItem(EXPENSES_VIEW_KEY, view);
+  } catch {
+    // Only a preference: if the browser blocks storage, it simply isn't remembered.
+  }
+}

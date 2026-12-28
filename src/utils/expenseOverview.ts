@@ -1,6 +1,7 @@
+import { addMonths, monthRange } from '../engine/months';
 import { isOverdue } from '../engine/overdue';
 import type { ExpenseProgress } from '../engine/payments';
-import type { Cents, Day, Expense } from '../engine/types';
+import type { Cents, Day, Expense, Month } from '../engine/types';
 import { formatDayShort, formatDue, formatEuros, formatMonthShort } from './format';
 
 // What the phone says about your expenses: the short line under each name, and
@@ -103,4 +104,40 @@ export function expenseTable(expenses: Expense[], progress: Record<string, Expen
         : { toGoCents: Math.max(0, expense.targetCents - (progress[expense.id]?.coveredCents ?? 0)) }),
     };
   });
+}
+
+export interface CalendarMonth {
+  month: Month;
+  /** What's due in it, soonest first; empty when there's nothing. */
+  items: { id: string; name: string; day?: string }[];
+}
+
+export interface CalendarYear {
+  year: string;
+  months: CalendarMonth[];
+}
+
+/**
+ * Every month from now to your last open expense, a full year at least, by
+ * year. It starts earlier when something overdue is still open.
+ */
+export function expenseCalendar(expenses: Expense[], today: Day): CalendarYear[] {
+  const open = openExpenses(expenses);
+  const thisMonth = today.slice(0, 7);
+  const dueMonths = open.map((expense) => expense.dueMonth);
+  const first = dueMonths.reduce((earliest, month) => (month < earliest ? month : earliest), thisMonth);
+  const last = dueMonths.reduce((latest, month) => (month > latest ? month : latest), addMonths(thisMonth, 11));
+
+  const years: CalendarYear[] = [];
+  for (const month of monthRange(first, last)) {
+    const year = month.slice(0, 4);
+    if (years.at(-1)?.year !== year) years.push({ year, months: [] });
+    years.at(-1)?.months.push({
+      month,
+      items: open
+        .filter((expense) => expense.dueMonth === month)
+        .map(({ id, name, dueDate }) => ({ id, name, ...(dueDate === undefined ? {} : { day: String(Number(dueDate.slice(8, 10))) }) })),
+    });
+  }
+  return years;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Expense } from '../engine/types';
-import { expenseLine, expensesOverview, expenseTable, finishedExpenses, openExpenses, shortDue } from './expenseOverview';
+import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, openExpenses, shortDue } from './expenseOverview';
 
 const TODAY = '2026-12-28';
 const trip: Expense = { id: 'trip', name: 'Trip', targetCents: 80_000, dueMonth: '2027-01', dueDate: '2027-01-25' };
@@ -71,5 +71,22 @@ describe('the table', () => {
   it('says what is to go, except for expenses paid from a paycheck', () => {
     const rows = expenseTable([trip, concert, gift], { trip: { paidCents: 0, coveredCents: 38_300 } }, TODAY);
     expect(rows.map((row) => row.toGoCents)).toEqual([undefined, 41_700]);
+  });
+});
+
+describe('the calendar', () => {
+  it('shows a full year from now, empty months too', () => {
+    const years = expenseCalendar(all, TODAY);
+    expect(years.map(({ year, months }) => [year, months.length])).toEqual([['2026', 1], ['2027', 11]]);
+    expect(years[1].months[0].items).toEqual([{ id: 'concert', name: 'Concert', day: '10' }, { id: 'trip', name: 'Trip', day: '25' }]);
+    expect(years[1].months[1].items).toEqual([]);
+    // Only the month is known, so there is no day to show; finished ones are left out.
+    expect(years[1].months[3].items).toEqual([{ id: 'laptop', name: 'Laptop' }]);
+    expect(years[0].months[0].items).toEqual([]);
+  });
+
+  it('stretches to what is overdue and to what is far away', () => {
+    const years = expenseCalendar([{ ...laptop, dueMonth: '2026-10' }, { ...trip, dueMonth: '2028-03', dueDate: undefined }], TODAY);
+    expect(years.map(({ year, months }) => [year, months.length])).toEqual([['2026', 3], ['2027', 12], ['2028', 3]]);
   });
 });
