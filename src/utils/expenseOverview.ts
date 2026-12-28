@@ -1,6 +1,7 @@
 import { addMonths, monthRange } from '../engine/months';
 import { isOverdue } from '../engine/overdue';
 import type { ExpenseProgress } from '../engine/payments';
+import { daysInMonth } from '../engine/timing';
 import type { Cents, Day, Expense, Month } from '../engine/types';
 import { formatDayShort, formatDue, formatEuros, formatMonthShort } from './format';
 
@@ -106,38 +107,52 @@ export function expenseTable(expenses: Expense[], progress: Record<string, Expen
   });
 }
 
-export interface CalendarMonth {
-  month: Month;
-  /** What's due in it, soonest first; empty when there's nothing. */
-  items: { id: string; name: string; day?: string }[];
+export interface CalendarDay {
+  day: Day;
+  /** 1 for Monday to 7 for Sunday: its column. */
+  weekday: number;
+  /** What's due on it. */
+  expenses: Expense[];
 }
 
-export interface CalendarYear {
-  year: string;
-  months: CalendarMonth[];
+export interface CalendarMonth {
+  month: Month;
+  /** Due this month, without an exact day. */
+  anyDay: Expense[];
+  /** Its days in rows from Monday to Sunday; the first and last row can be shorter. */
+  weeks: CalendarDay[][];
+}
+
+function weekdayOf(day: Day): number {
+  const [year, month, dayOfMonth] = day.split('-').map(Number);
+  // JavaScript counts from Sunday = 0; the calendar's weeks start on Monday.
+  return new Date(Date.UTC(year, month - 1, dayOfMonth)).getUTCDay() || 7;
 }
 
 /**
- * Every month from now to your last open expense, a full year at least, by
- * year. It starts earlier when something overdue is still open.
+ * A calendar from this week to your last open expense, a full year at least.
+ * It starts earlier when something overdue is still open.
  */
-export function expenseCalendar(expenses: Expense[], today: Day): CalendarYear[] {
+export function expenseCalendar(expenses: Expense[], today: Day): CalendarMonth[] {
   const open = openExpenses(expenses);
   const thisMonth = today.slice(0, 7);
-  const dueMonths = open.map((expense) => expense.dueMonth);
-  const first = dueMonths.reduce((earliest, month) => (month < earliest ? month : earliest), thisMonth);
-  const last = dueMonths.reduce((latest, month) => (month > latest ? month : latest), addMonths(thisMonth, 11));
+  // An expense for this month as a whole isn't overdue: it doesn't bring back the past weeks.
+  const start = open.filter((expense) => isOverdue(expense, today)).reduce((earliest, expense) => (sortDay(expense) < earliest ? sortDay(expense) : earliest), today);
+  const last = open.reduce((latest, { dueMonth }) => (dueMonth > latest ? dueMonth : latest), addMonths(thisMonth, 11));
 
-  const years: CalendarYear[] = [];
-  for (const month of monthRange(first, last)) {
-    const year = month.slice(0, 4);
-    if (years.at(-1)?.year !== year) years.push({ year, months: [] });
-    years.at(-1)?.months.push({
+  return monthRange(start.slice(0, 7), last).map((month) => {
+    const weeks: CalendarDay[][] = [];
+    for (let dayOfMonth = 1; dayOfMonth <= daysInMonth(month); dayOfMonth++) {
+      const day = `${month}-${String(dayOfMonth).padStart(2, '0')}`;
+      const weekday = weekdayOf(day);
+      if (weeks.length === 0 || weekday === 1) weeks.push([]);
+      weeks[weeks.length - 1].push({ day, weekday, expenses: open.filter((expense) => expense.dueDate === day) });
+    }
+    return {
       month,
-      items: open
-        .filter((expense) => expense.dueMonth === month)
-        .map(({ id, name, dueDate }) => ({ id, name, ...(dueDate === undefined ? {} : { day: String(Number(dueDate.slice(8, 10))) }) })),
-    });
-  }
-  return years;
+      anyDay: open.filter((expense) => expense.dueMonth === month && expense.dueDate === undefined),
+      // Whole weeks that are over only push the coming ones down.
+      weeks: weeks.filter((week) => week[week.length - 1].day >= start),
+    };
+  });
 }

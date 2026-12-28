@@ -2706,67 +2706,152 @@ ol {
   flex: 1;
 }
 
-.expenses-calendar {
-  display: grid;
-  gap: var(--space-4);
+/* Stays in sight: in the calendar you may be months down the page when you pay. */
+.expenses-page-undo {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 2;
 }
 
-.expenses-calendar-year {
-  margin-bottom: var(--space-2);
-  font-size: 1.0625rem;
+.expenses-page-undo .undo-bar {
+  margin-bottom: 0;
+}
+
+/* ─── Calendar: seven columns, Monday first ───────────────────────────────── */
+
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar-weekdays {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) 0;
+  font-size: 0.75rem;
+  color: var(--dim);
+  text-align: center;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.calendar-month {
+  grid-column-end: -1;
+  padding: var(--space-4) 0 var(--space-2) 10px;
+  font-size: 1.125rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
-.expenses-calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.calendar-tile {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 84px;
-  padding: 12px;
-  font: inherit;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  color: var(--ink-soft);
-  text-align: left;
-  vertical-align: top;
-  background: var(--paper-raised);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-}
-
-/* A button centers its text by default; tiles read from the top. */
-button.calendar-tile {
+/* The line above a week covers only its own days, so months stay apart. */
+.calendar-day {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+button.calendar-day,
+.calendar-any-day {
   cursor: pointer;
 }
 
-.calendar-tile--empty {
+.calendar-number {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+
+.calendar-day--weekend,
+.calendar-day--past {
   color: var(--dim);
-  background: transparent;
-  border-color: var(--line);
 }
 
-.calendar-tile-month {
-  margin-bottom: var(--space-1);
-  font-size: 0.9375rem;
-  font-weight: 600;
+.calendar-day--today .calendar-number {
+  color: var(--paper-raised);
+  background: var(--ink);
+}
+
+.calendar-day[aria-expanded='true']:not(.calendar-day--today) .calendar-number {
   color: var(--ink);
+  background: var(--paper-raised);
+  box-shadow: 0 0 0 2px var(--ink);
 }
 
-.calendar-tile-item {
-  overflow-wrap: anywhere;
+.calendar-dots {
+  display: flex;
+  flex: none;
+  gap: 3px;
 }
 
-.calendar-tile-day {
+.calendar-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--green);
+  border-radius: 50%;
+}
+
+.calendar-dot--overdue {
+  background: var(--terracotta);
+}
+
+.calendar-any-day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) 12px;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  text-align: left;
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.calendar-any-day-label {
+  color: var(--dim);
+}
+
+.calendar-details {
+  margin: 0 0 var(--space-3);
+  padding: 0 var(--space-3);
+  list-style: none;
+  background: var(--paper-raised);
+  border-radius: var(--radius);
+}
+
+.calendar-details li {
+  padding: var(--space-3) 0 var(--space-1);
+}
+
+.calendar-details li + li {
+  border-top: 1px solid var(--line);
+}
+
+.calendar-details-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: 600;
+}
+
+.calendar-details-line {
+  font-size: 0.875rem;
   color: var(--dim);
 }

@@ -1,47 +1,143 @@
-import type { Month } from '../engine/types';
-import type { CalendarYear } from '../utils/expenseOverview';
-import { formatMonthLong, formatMonthShort } from '../utils/format';
+import { Fragment, useState, type ReactNode } from 'react';
+import type { ExpenseProgress } from '../engine/payments';
+import { isOverdue } from '../engine/overdue';
+import type { Day, Expense, Month } from '../engine/types';
+import { expenseLine, type CalendarMonth } from '../utils/expenseOverview';
+import { formatDayLong, formatEuros, formatMonthLong, formatMonthShort } from '../utils/format';
 
 interface ExpensesCalendarProps {
-  years: CalendarYear[];
-  /** Goes to a month's expenses in the table. */
-  onOpenMonth: (month: Month) => void;
+  months: CalendarMonth[];
+  progress: Record<string, ExpenseProgress>;
+  today: Day;
+  onPay: (id: string) => void;
+  /** The expense being edited, if any: its form takes the place of its details. */
+  editing: string | null;
+  onEditingChange: (id: string | null) => void;
+  renderForm: (expense: Expense) => ReactNode;
 }
 
-/** One tile per month. Empty months stay visible: that's where there's room. */
-export function ExpensesCalendar({ years, onOpenMonth }: ExpensesCalendarProps) {
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** More dots than this don't fit under a day; opening it shows them all. */
+const MOST_DOTS = 4;
+
+/** "February", and "Jan 2027" where a new year starts: short, because it may have only three columns. */
+function monthTitle(month: Month): string {
+  return month.endsWith('-01') ? formatMonthShort(month) : formatMonthLong(month).split(' ')[0];
+}
+
+/** Your expenses on their days, month after month. Tapping a day opens it below its week. */
+export function ExpensesCalendar({ months, progress, today, onPay, editing, onEditingChange, renderForm }: ExpensesCalendarProps) {
+  // The open day ("2027-01-25"), or the open month's "Any day" line ("2027-04").
+  const [open, setOpen] = useState<string | null>(null);
+
+  function toggle(key: string): void {
+    setOpen(open === key ? null : key);
+    onEditingChange(null);
+  }
+
+  function renderDots(expenses: Expense[]) {
+    return (
+      <span className="calendar-dots" aria-hidden="true">
+        {expenses.slice(0, MOST_DOTS).map((expense) => (
+          <span key={expense.id} className={isOverdue(expense, today) ? 'calendar-dot calendar-dot--overdue' : 'calendar-dot'} />
+        ))}
+      </span>
+    );
+  }
+
+  function renderDetails(expenses: Expense[]) {
+    return (
+      <ul className="calendar-details">
+        {expenses.map((expense) => (
+          <li key={expense.id}>
+            {editing === expense.id ? (
+              renderForm(expense)
+            ) : (
+              <>
+                <p className="calendar-details-top">
+                  <span>{expense.name}</span>
+                  <span>{formatEuros(expense.targetCents)}</span>
+                </p>
+                <p className="calendar-details-line">{expenseLine(expense, progress[expense.id], today)}</p>
+                <div className="expense-table-actions">
+                  <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>
+                    Pay
+                  </button>
+                  <button type="button" className="button-text" onClick={() => onEditingChange(expense.id)} aria-label={`Edit ${expense.name}`}>
+                    Edit
+                  </button>
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
-    <div className="expenses-calendar">
-      {years.map(({ year, months }) => (
-        <section key={year} aria-label={year}>
-          <h2 className="expenses-calendar-year">{year}</h2>
-          <ul className="expenses-calendar-grid">
-            {months.map(({ month, items }) => {
-              const name = formatMonthShort(month).split(' ')[0];
-              return (
-                <li key={month}>
-                  {items.length === 0 ? (
-                    <p className="calendar-tile calendar-tile--empty">
-                      {name}
-                      <span className="sr-only">: nothing planned</span>
-                    </p>
-                  ) : (
-                    <button type="button" className="calendar-tile" onClick={() => onOpenMonth(month)}>
-                      <span className="calendar-tile-month">
-                        <span aria-hidden="true">{name}</span>
-                        <span className="sr-only">{formatMonthLong(month)}: </span>
+    <div className="calendar">
+      <div className="calendar-week calendar-weekdays" aria-hidden="true">
+        {WEEKDAYS.map((weekday) => (
+          <span key={weekday}>{weekday}</span>
+        ))}
+      </div>
+      {months.map(({ month, anyDay, weeks }) => (
+        <section key={month} aria-label={formatMonthLong(month)}>
+          <div className="calendar-week">
+            {/* Above the month's first day, but never so far right that the name doesn't fit. */}
+            <h2 className="calendar-month" style={{ gridColumnStart: Math.min(weeks[0][0].weekday, 5) }}>
+              {monthTitle(month)}
+            </h2>
+          </div>
+          {anyDay.length > 0 && (
+            <>
+              <button type="button" className="calendar-any-day" aria-expanded={open === month} onClick={() => toggle(month)}>
+                {renderDots(anyDay)}
+                <span>
+                  <span className="calendar-any-day-label">Any day</span> {anyDay.map((expense) => expense.name).join(', ')}
+                </span>
+              </button>
+              {open === month && renderDetails(anyDay)}
+            </>
+          )}
+          {weeks.map((week) => {
+            const openDay = week.find(({ day, expenses }) => day === open && expenses.length > 0);
+            return (
+              <Fragment key={week[0].day}>
+                <div className="calendar-week calendar-days">
+                  {week.map(({ day, weekday, expenses }) => {
+                    const number = <span className="calendar-number">{Number(day.slice(8, 10))}</span>;
+                    const classes = ['calendar-day'];
+                    if (day === today) classes.push('calendar-day--today');
+                    else if (day < today) classes.push('calendar-day--past');
+                    else if (weekday > 5) classes.push('calendar-day--weekend');
+                    const style = { gridColumnStart: weekday };
+                    return expenses.length === 0 ? (
+                      <span key={day} className={classes.join(' ')} style={style} aria-current={day === today ? 'date' : undefined}>
+                        {number}
                       </span>
-                      {items.map(({ id, name: expenseName, day }) => (
-                        <span key={id} className="calendar-tile-item">
-                          {day !== undefined && <span className="calendar-tile-day">{day}</span>} {expenseName}
-                        </span>
-                      ))}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    ) : (
+                      <button
+                        key={day}
+                        type="button"
+                        className={classes.join(' ')}
+                        style={style}
+                        aria-current={day === today ? 'date' : undefined}
+                        aria-expanded={open === day}
+                        aria-label={`${formatDayLong(day)}: ${expenses.map((expense) => expense.name).join(', ')}`}
+                        onClick={() => toggle(day)}
+                      >
+                        {number}
+                        {renderDots(expenses)}
+                      </button>
+                    );
+                  })}
+                </div>
+                {openDay !== undefined && renderDetails(openDay.expenses)}
+              </Fragment>
+            );
+          })}
         </section>
       ))}
     </div>

@@ -3,7 +3,7 @@ import type { ExpensePreview } from '../engine/expensePreview';
 import type { ExpenseProgress } from '../engine/payments';
 import type { Cents, Day, Expense, ExpenseFields, Month } from '../engine/types';
 import { loadExpensesView, saveExpensesView, type ExpensesView } from '../storage/preferences';
-import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, openExpenses, shortDue } from '../utils/expenseOverview';
+import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, shortDue } from '../utils/expenseOverview';
 import { formatEuros } from '../utils/format';
 import { ExpenseForm } from './ExpenseForm';
 import { DoneRow } from './ExpenseList';
@@ -63,8 +63,6 @@ export function ExpensesPage({
   // The row whose Pay and Edit are showing. One at a time keeps the table calm.
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [view, setView] = useState<ExpensesView>(loadExpensesView);
-  // The row to bring into sight after tapping its month in the calendar.
-  const jumpTo = useRef<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const { count, totalCents, coveredCents } = expensesOverview(expenses, progress);
   const finished = finishedExpenses(expenses);
@@ -72,27 +70,10 @@ export function ExpensesPage({
   // A new page: screen readers continue from its title, not from the tapped box.
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
 
-  useEffect(() => {
-    if (view !== 'list' || jumpTo.current === null) return;
-    const row = document.getElementById(`expense-row-${jumpTo.current}`);
-    jumpTo.current = null;
-    row?.scrollIntoView({ block: 'center' });
-    row?.focus({ preventScroll: true });
-  }, [view]);
-
   function changeView(next: ExpensesView): void {
     setView(next);
     saveExpensesView(next);
     onEditingChange(null);
-  }
-
-  function openMonth(month: Month): void {
-    const inMonth = openExpenses(expenses).filter((expense) => expense.dueMonth === month);
-    if (inMonth.length === 0) return;
-    jumpTo.current = inMonth[0].id;
-    // Only one it can be: show its Pay and Edit right away.
-    setOpenRow(inMonth.length === 1 ? inMonth[0].id : null);
-    changeView('list');
   }
 
   function handleDelete(expense: Expense): void {
@@ -100,6 +81,35 @@ export function ExpensesPage({
     setLastDeleted({ expense, index: expenses.findIndex((candidate) => candidate.id === expense.id) });
     onRemove(expense.id);
     onEditingChange(null);
+  }
+
+  function startEditing(id: string | null): void {
+    if (id !== null) setLastDeleted(null);
+    onEditingChange(id);
+  }
+
+  /** Shown in place of the expense, in the list and in the calendar. */
+  function renderForm(expense: Expense) {
+    return (
+      <div className="expense-table-form">
+        <ExpenseForm
+          initial={expense}
+          paidCents={progress[expense.id]?.paidCents ?? 0}
+          payday={payday}
+          submitLabel="Save changes"
+          previewFor={(fields) => previewFor(fields, expense.id)}
+          paycheckLabel={paycheckLabel}
+          onSave={(fields) => {
+            onUpdate(expense.id, fields);
+            onEditingChange(null);
+          }}
+          onCancel={() => onEditingChange(null)}
+        />
+        <button type="button" className="button-text button-text--danger expense-table-delete" onClick={() => handleDelete(expense)}>
+          Delete this expense
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -121,7 +131,7 @@ export function ExpensesPage({
         </button>
       </div>
 
-      <div aria-live="polite">
+      <div className="expenses-page-undo" aria-live="polite">
         {lastAction !== null && (
           <p className="undo-bar">
             <span>{lastAction.text}</span>
@@ -157,7 +167,17 @@ export function ExpensesPage({
         </div>
       )}
 
-      {count > 0 && view === 'calendar' && <ExpensesCalendar years={expenseCalendar(expenses, today)} onOpenMonth={openMonth} />}
+      {count > 0 && view === 'calendar' && (
+        <ExpensesCalendar
+          months={expenseCalendar(expenses, today)}
+          progress={progress}
+          today={today}
+          onPay={onPay}
+          editing={editing}
+          onEditingChange={startEditing}
+          renderForm={renderForm}
+        />
+      )}
 
       {count > 0 && view === 'list' && (
         <div className="expense-table">
@@ -173,29 +193,11 @@ export function ExpensesPage({
               <li key={expense.id} className={newMonth === undefined ? undefined : 'expense-table-month'}>
                 {newYear !== undefined && <p className="expense-table-year">{newYear}</p>}
                 {editing === expense.id ? (
-                  <div className="expense-table-form">
-                    <ExpenseForm
-                      initial={expense}
-                      paidCents={progress[expense.id]?.paidCents ?? 0}
-                      payday={payday}
-                      submitLabel="Save changes"
-                      previewFor={(fields) => previewFor(fields, expense.id)}
-                      paycheckLabel={paycheckLabel}
-                      onSave={(fields) => {
-                        onUpdate(expense.id, fields);
-                        onEditingChange(null);
-                      }}
-                      onCancel={() => onEditingChange(null)}
-                    />
-                    <button type="button" className="button-text button-text--danger expense-table-delete" onClick={() => handleDelete(expense)}>
-                      Delete this expense
-                    </button>
-                  </div>
+                  renderForm(expense)
                 ) : (
                   <>
                     <button
                       type="button"
-                      id={`expense-row-${expense.id}`}
                       className="expense-table-row expense-table-button"
                       aria-expanded={openRow === expense.id}
                       onClick={() => setOpenRow(openRow === expense.id ? null : expense.id)}
@@ -227,10 +229,7 @@ export function ExpensesPage({
                           <button
                             type="button"
                             className="button-text"
-                            onClick={() => {
-                              setLastDeleted(null);
-                              onEditingChange(expense.id);
-                            }}
+                            onClick={() => startEditing(expense.id)}
                             aria-label={`Edit ${expense.name}`}
                           >
                             Edit

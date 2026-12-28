@@ -75,18 +75,37 @@ describe('the table', () => {
 });
 
 describe('the calendar', () => {
-  it('shows a full year from now, empty months too', () => {
-    const years = expenseCalendar(all, TODAY);
-    expect(years.map(({ year, months }) => [year, months.length])).toEqual([['2026', 1], ['2027', 11]]);
-    expect(years[1].months[0].items).toEqual([{ id: 'concert', name: 'Concert', day: '10' }, { id: 'trip', name: 'Trip', day: '25' }]);
-    expect(years[1].months[1].items).toEqual([]);
-    // Only the month is known, so there is no day to show; finished ones are left out.
-    expect(years[1].months[3].items).toEqual([{ id: 'laptop', name: 'Laptop' }]);
-    expect(years[0].months[0].items).toEqual([]);
+  const dayNumbers = (week: { day: string }[]) => week.map(({ day }) => Number(day.slice(8, 10)));
+
+  it('runs from this week for a full year, in weeks from Monday to Sunday', () => {
+    const months = expenseCalendar(all, TODAY);
+    expect(months.map(({ month }) => month)).toHaveLength(12);
+    expect(months[0].month).toBe('2026-12');
+    // 28 Dec 2026 is a Monday: the weeks before it are over.
+    expect(months[0].weeks.map(dayNumbers)).toEqual([[28, 29, 30, 31]]);
+    // January starts on a Friday, the fifth column.
+    expect(months[1].weeks[0].map(({ weekday }) => weekday)).toEqual([5, 6, 7]);
+    expect(months[1].weeks.map(dayNumbers).at(-1)).toEqual([25, 26, 27, 28, 29, 30, 31]);
+    expect(months[2].weeks.flat()).toHaveLength(28);
   });
 
-  it('stretches to what is overdue and to what is far away', () => {
-    const years = expenseCalendar([{ ...laptop, dueMonth: '2026-10' }, { ...trip, dueMonth: '2028-03', dueDate: undefined }], TODAY);
-    expect(years.map(({ year, months }) => [year, months.length])).toEqual([['2026', 3], ['2027', 12], ['2028', 3]]);
+  it('puts expenses on their day, or on the month when there is no day', () => {
+    const months = expenseCalendar(all, TODAY);
+    const onDays = months.flatMap(({ weeks }) => weeks.flat()).filter(({ expenses }) => expenses.length > 0);
+    // The finished gift is left out.
+    expect(onDays.map(({ day, expenses }) => [day, expenses.map(({ id }) => id)])).toEqual([['2027-01-10', ['concert']], ['2027-01-25', ['trip']]]);
+    expect(months.filter(({ anyDay }) => anyDay.length > 0).map(({ month, anyDay }) => [month, anyDay.map(({ id }) => id)])).toEqual([['2027-04', ['laptop']]]);
+  });
+
+  it('reaches back to what is overdue and ahead to what is far away', () => {
+    const late: Expense = { ...trip, id: 'late', dueMonth: '2026-12', dueDate: '2026-12-16' };
+    expect(expenseCalendar([late], TODAY)[0].weeks.map(dayNumbers)[0]).toEqual([14, 15, 16, 17, 18, 19, 20]);
+    const months = expenseCalendar([{ ...laptop, dueMonth: '2026-10' }, { ...laptop, id: 'far', dueMonth: '2028-03' }], TODAY);
+    expect([months[0].month, months.at(-1)?.month]).toEqual(['2026-10', '2028-03']);
+    expect(months[0].weeks.flat()).toHaveLength(31);
+  });
+
+  it('does not bring back past weeks for something due any day this month', () => {
+    expect(expenseCalendar([{ ...laptop, dueMonth: '2026-12' }], TODAY)[0].weeks).toHaveLength(1);
   });
 });
