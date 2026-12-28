@@ -358,7 +358,7 @@ interface DoneRowProps {
 }
 
 /** A finished expense: what it really cost, kept at the bottom of the list. */
-function DoneRow({ envelope, done, paidCents, spentCents, withBar, bar, onReopen, onDelete }: DoneRowProps) {
+export function DoneRow({ envelope, done, paidCents, spentCents, withBar, bar, onReopen, onDelete }: DoneRowProps) {
   const { targetCents, name } = envelope;
   // Payments partly from spending money, plus any extra the pot never paid.
   const fromSpending = spentCents + Math.max(0, done.costCents - paidCents);

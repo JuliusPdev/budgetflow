@@ -79,6 +79,11 @@ ol {
   font-variant-numeric: tabular-nums;
 }
 
+/* Wins over any display a class sets: hidden always means hidden. */
+[hidden] {
+  display: none !important;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -2484,4 +2489,119 @@ ol {
     border-top: 1px solid var(--line-soft);
     border-left: 0;
   }
+}
+
+/* ─── The phone's expenses page ───────────────────────────────────────────── */
+
+.expenses-page {
+  display: grid;
+  /* The app's name is hidden here, so its space isn't needed either. */
+  margin-top: calc(var(--space-5) * -1);
+  gap: var(--space-3);
+}
+
+.page-back {
+  justify-self: start;
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.expenses-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.expenses-page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* Focused only so screen readers start here; it isn't something to press. */
+.expenses-page-title:focus {
+  outline: none;
+}
+
+.expenses-page-sum {
+  margin-top: var(--space-1);
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+
+.expense-cards {
+  margin: 0;
+  padding: 0 var(--space-3);
+  list-style: none;
+  background: var(--paper-raised);
+  border-radius: var(--radius-card);
+}
+
+.expense-card {
+  padding: 12px 0 var(--space-1);
+}
+
+.expense-card + .expense-card {
+  border-top: 1px solid var(--line-soft);
+}
+
+.expense-card--editing {
+  padding: var(--space-3) 0;
+}
+
+.expense-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.expense-card-top > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.expense-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.expense-card-line {
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--dim);
+}
+
+.expense-card-actions {
+  display: flex;
+  flex-shrink: 0;
+  margin-right: calc(var(--space-2) * -1);
+}
+
+.expense-card-delete {
+  margin: var(--space-3) 0 0 calc(var(--space-2) * -1);
+}
+
+.expenses-finished summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.expenses-finished ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* "Pay" and "Edit" are short words: keep them wide enough for a fingertip. */
+.expense-card-actions .button-text {
+  min-width: 44px;
 }

@@ -26,6 +26,11 @@ import { DoneDialog } from './components/DoneDialog';
 import { OverdueNotes } from './components/OverdueNotes';
 import { PayDialog, type PayDetails } from './components/PayDialog';
 import type { ClosedPaycheck, Expense, ExpenseFields, LogEntry } from './engine/types';
+import { useExpensesPage } from './hooks/useExpensesPage';
+import { useIsPhone } from './hooks/useIsPhone';
+import { expensesOverview } from './utils/expenseOverview';
+import { ExpensesBox } from './components/ExpensesBox';
+import { ExpensesPage } from './components/ExpensesPage';
 import { PotBox } from './components/PotBox';
 import { PotPanel } from './components/PotPanel';
 import { TakeOut } from './components/TakeOut';
@@ -229,6 +234,11 @@ export default function App() {
   // The timeline reads well on every screen, so it's the default; columns are a choice.
   const [layout, setLayout] = useState<Layout>('timeline');
 
+  // On the phone your expenses have their own page; wider screens show them right here.
+  const isPhone = useIsPhone();
+  const expensesPage = useExpensesPage();
+  const showExpensesPage = isPhone && expensesPage.isOpen && !listIsEmpty;
+
   // Which expense form is open. Kept here, not in the list, because the
   // "Add your first expense" buttons at the top need to open it too.
   const [openForm, setOpenForm] = useState<string | null>(null);
@@ -361,6 +371,19 @@ export default function App() {
     return hasPayday ? formatDayShort(paycheckDates(month, settings.payday).last) : formatMonthShort(month);
   }
 
+  function openPay(id: string): void {
+    setPayingFor(id);
+    setLastAction(null);
+  }
+  function openDone(id: string): void {
+    setFinishingFor(id);
+    setLastAction(null);
+  }
+  function reopenExpense(id: string): void {
+    reopen(id);
+    setLastAction(null);
+  }
+
   /**
    * Your expenses, once: in Columns they become the lanes inside What's coming
    * (each paycheck on top, Pay/Done/Edit on every lane); otherwise the list below.
@@ -371,18 +394,9 @@ export default function App() {
         envelopes={savedEnvelopes}
         sharesById={shownShares}
         progress={progress}
-        onPay={(id) => {
-          setPayingFor(id);
-          setLastAction(null);
-        }}
-        onDone={(id) => {
-          setFinishingFor(id);
-          setLastAction(null);
-        }}
-        onReopen={(id) => {
-          reopen(id);
-          setLastAction(null);
-        }}
+        onPay={openPay}
+        onDone={openDone}
+        onReopen={reopenExpense}
         lastAction={undoBar()}
         payday={settings.payday}
         onUpdate={updateEnvelope}
@@ -406,9 +420,11 @@ export default function App() {
   // The lanes need your own expenses on the plan's ruler; examples keep the plain Columns.
   const showLanes = layout === 'columns' && !showingExample && fillUpView !== null && savedEnvelopes.length > 0;
 
+  const lastUndo = undoBar();
+
   return (
     <div className="page">
-      <header className="masthead">
+      <header className="masthead" hidden={showExpensesPage}>
         <span className="wordmark">BudgetFlow</span>
       </header>
 
@@ -420,7 +436,29 @@ export default function App() {
 
       {!isLoading && (
         <main className="content">
-          <div className="dash-side">
+          {showExpensesPage && (
+            <ExpensesPage
+              expenses={savedEnvelopes}
+              progress={progress}
+              today={today}
+              payday={settings.payday}
+              onBack={expensesPage.close}
+              onAdd={openAddForm}
+              onPay={openPay}
+              onDone={openDone}
+              onReopen={reopenExpense}
+              onUpdate={updateEnvelope}
+              onRemove={removeEnvelope}
+              onRestore={restoreEnvelope}
+              lastAction={undoBar()}
+              editing={openForm}
+              onEditingChange={setOpenForm}
+              previewFor={previewFor}
+              paycheckLabel={nameOfPaycheck}
+            />
+          )}
+          {/* Hidden, not removed, behind the page: what you had open there stays open. */}
+          <div className="dash-side" hidden={showExpensesPage}>
             <div className="top-stack">
               {showingExample && (
                 <ExampleBanner onAddFirst={openAddForm} onHide={() => changeHideExamples(true)} />
@@ -468,16 +506,27 @@ export default function App() {
                     <OverdueNotes
                       overdue={overdueExpenses(savedEnvelopes, today)}
                       today={today}
-                      onDone={(id) => {
-                        setFinishingFor(id);
-                        setLastAction(null);
-                      }}
+                      onDone={openDone}
                       onMove={(id, due) => updateEnvelope(id, due.dueDate === undefined ? { dueMonth: due.dueMonth } : due)}
                     />
                   )}
                 </ThisMonth>
               )}
             </div>
+            {isPhone && !showingExample && !listIsEmpty && (
+              <div>
+                {/* An overdue expense can be finished from the card above; its Undo belongs in sight. */}
+                {lastUndo !== null && (
+                  <p className="undo-bar" role="status">
+                    <span>{lastUndo.text}</span>
+                    <button type="button" className="button-text" onClick={lastUndo.onUndo}>
+                      Undo
+                    </button>
+                  </p>
+                )}
+                <ExpensesBox overview={expensesOverview(savedEnvelopes, progress)} today={today} onOpen={expensesPage.open} />
+              </div>
+            )}
             {!showingExample && !listIsEmpty && (
               <PotBox potCents={pot} potShares={potShares}>
                 <PotPanel
@@ -504,7 +553,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="dash-main">
+          <div className="dash-main" hidden={showExpensesPage}>
             {plan.length > 0 && (
               <section className="ledger" aria-labelledby="ledger-title">
                 <div className="ledger-heading">
@@ -532,7 +581,7 @@ export default function App() {
                   </p>
                 )}
                 {showLanes ? (
-                  expenseList(true)
+                  !showExpensesPage && expenseList(true)
                 ) : layout === 'columns' ? (
                   <LedgerColumns plan={shownPlan} envelopes={shownEnvelopes} payday={settings.payday} currentStart={period.startIsReal ? period.start : undefined} today={today} done={finished} past={past} lateSince={lateSince} setAsideSoFarCents={showingExample ? undefined : Math.max(0, status.movements.netCents)} />
                 ) : (
@@ -553,10 +602,11 @@ export default function App() {
             )}
 
 
-            {!showLanes && expenseList(false)}
+            {/* On the phone they have their own page, opened from the box at the top. */}
+            {!showLanes && !isPhone && expenseList(false)}
           </div>
 
-          <div className="dash-rest">
+          <div className="dash-rest" hidden={showExpensesPage}>
             <SyncPanel
               account={account}
               linkError={linkError}
