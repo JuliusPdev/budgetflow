@@ -513,20 +513,6 @@ export default function App() {
                 </ThisMonth>
               )}
             </div>
-            {isPhone && !showingExample && !listIsEmpty && (
-              <div>
-                {/* An overdue expense can be finished from the card above; its Undo belongs in sight. */}
-                {lastUndo !== null && (
-                  <p className="undo-bar" role="status">
-                    <span>{lastUndo.text}</span>
-                    <button type="button" className="button-text" onClick={lastUndo.onUndo}>
-                      Undo
-                    </button>
-                  </p>
-                )}
-                <ExpensesBox overview={expensesOverview(savedEnvelopes, progress)} today={today} onOpen={expensesPage.open} />
-              </div>
-            )}
             {!showingExample && !listIsEmpty && (
               <PotBox potCents={pot} potShares={potShares}>
                 <PotPanel
@@ -550,6 +536,20 @@ export default function App() {
                   />
                 </PotPanel>
               </PotBox>
+            )}
+            {isPhone && !showingExample && !listIsEmpty && (
+              <div>
+                {/* An overdue expense can be finished from the card above; its Undo belongs in sight. */}
+                {lastUndo !== null && (
+                  <p className="undo-bar" role="status">
+                    <span>{lastUndo.text}</span>
+                    <button type="button" className="button-text" onClick={lastUndo.onUndo}>
+                      Undo
+                    </button>
+                  </p>
+                )}
+                <ExpensesBox overview={expensesOverview(savedEnvelopes, progress)} today={today} onOpen={expensesPage.open} />
+              </div>
             )}
           </div>
 
