@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ExpensePreview } from '../engine/expensePreview';
 import type { ExpenseProgress } from '../engine/payments';
-import type { Cents, Day, Expense, ExpenseFields, Month } from '../engine/types';
+import type { Day, Expense, ExpenseFields, Month } from '../engine/types';
 import { loadExpensesView, saveExpensesView, type ExpensesView } from '../storage/preferences';
 import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, shortDue } from '../utils/expenseOverview';
 import { formatEuros } from '../utils/format';
@@ -30,17 +30,7 @@ interface ExpensesPageProps {
   paycheckLabel: (month: Month) => string;
 }
 
-/** Table columns are narrow, so no cents there; opening a row or editing shows exact amounts. */
-function inWholeEuros(cents: Cents): string {
-  return formatEuros(Math.round(cents / 100) * 100);
-}
-
-/** Whether opening the row has something to add: payments, where the money comes from, or exact cents. */
-function tellsMore(expense: Expense, progress: ExpenseProgress | undefined): boolean {
-  return expense.fromPaycheck === true || (progress?.paidCents ?? 0) > 0 || expense.targetCents % 100 !== 0;
-}
-
-/** The phone's own page for your expenses: when, what, how much, and what's still missing. */
+/** The phone's own page for your expenses: when, what and how much; what's still missing shows when you open one. */
 export function ExpensesPage({
   expenses,
   progress,
@@ -186,10 +176,9 @@ export function ExpensesPage({
             <span className="expense-table-when">When</span>
             <span>Expense</span>
             <span>Amount</span>
-            <span>To go</span>
           </p>
           <ul>
-            {expenseTable(expenses, progress, today).map(({ expense, newYear, newMonth, day, isOverdue, toGoCents }) => (
+            {expenseTable(expenses, today).map(({ expense, newYear, newMonth, day, isOverdue }) => (
               <li key={expense.id} className={newMonth === undefined ? undefined : 'expense-table-month'}>
                 {newYear !== undefined && <p className="expense-table-year">{newYear}</p>}
                 {editing === expense.id ? (
@@ -209,19 +198,11 @@ export function ExpensesPage({
                         <span className="sr-only">, {shortDue(expense, today)}, </span>
                         {isOverdue && <span className="expense-table-overdue">overdue</span>}
                       </span>
-                      <span>{inWholeEuros(expense.targetCents)}</span>
-                      <span className="expense-table-to-go">
-                        {toGoCents === undefined ? <span aria-hidden="true">–</span> : inWholeEuros(toGoCents)}
-                        {toGoCents !== undefined && <span className="sr-only"> to go</span>}
-                      </span>
+                      <span>{formatEuros(expense.targetCents)}</span>
                     </button>
                     {openRow === expense.id && (
                       <div className="expense-table-open">
-                        {tellsMore(expense, progress[expense.id]) && (
-                          <p>
-                            {formatEuros(expense.targetCents)} · {expenseLine(expense, progress[expense.id], today)}
-                          </p>
-                        )}
+                        <p>{expenseLine(expense, progress[expense.id], today)}</p>
                         <div className="expense-table-actions">
                           <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>
                             Pay

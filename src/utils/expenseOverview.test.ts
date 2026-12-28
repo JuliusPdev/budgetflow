@@ -58,7 +58,7 @@ describe('the table', () => {
   const late: Expense = { id: 'late', name: 'Late', targetCents: 1_000, dueMonth: '2026-12', dueDate: '2026-12-20' };
 
   it('names each month and new year once', () => {
-    const rows = expenseTable([laptop, trip, dentist, late], {}, TODAY);
+    const rows = expenseTable([laptop, trip, dentist, late], TODAY);
     expect(rows.map(({ expense, newYear, newMonth, day }) => [expense.id, newYear, newMonth, day])).toEqual([
       ['late', undefined, 'Dec', '20'],
       ['dentist', '2027', 'Jan', '5'],
@@ -66,11 +66,6 @@ describe('the table', () => {
       ['laptop', undefined, 'Apr', undefined],
     ]);
     expect(rows.map((row) => row.isOverdue)).toEqual([true, false, false, false]);
-  });
-
-  it('says what is to go, except for expenses paid from a paycheck', () => {
-    const rows = expenseTable([trip, concert, gift], { trip: { paidCents: 0, coveredCents: 38_300 } }, TODAY);
-    expect(rows.map((row) => row.toGoCents)).toEqual([undefined, 41_700]);
   });
 });
 

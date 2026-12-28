@@ -80,12 +80,10 @@ export interface ExpenseTableRow {
   /** "25"; missing when only the month is known. */
   day?: string;
   isOverdue: boolean;
-  /** Still to be saved or put back; missing when it's paid straight from a paycheck. */
-  toGoCents?: Cents;
 }
 
 /** Your open expenses as table lines, soonest first. */
-export function expenseTable(expenses: Expense[], progress: Record<string, ExpenseProgress>, today: Day): ExpenseTableRow[] {
+export function expenseTable(expenses: Expense[], today: Day): ExpenseTableRow[] {
   let month = '';
   let year = today.slice(0, 4);
   return openExpenses(expenses).map((expense) => {
@@ -100,9 +98,6 @@ export function expenseTable(expenses: Expense[], progress: Record<string, Expen
       ...(startsMonth ? { newMonth: formatMonthShort(dueMonth).split(' ')[0] } : {}),
       ...(dueDate === undefined ? {} : { day: String(Number(dueDate.slice(8, 10))) }),
       isOverdue: isOverdue(expense, today),
-      ...(expense.fromPaycheck === true
-        ? {}
-        : { toGoCents: Math.max(0, expense.targetCents - (progress[expense.id]?.coveredCents ?? 0)) }),
     };
   });
 }
