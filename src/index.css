@@ -1521,6 +1521,56 @@ ol {
   justify-self: start;
 }
 
+/* What you'll pay on this paycheck, in the top card with Pay on each row. */
+.due-now {
+  margin-top: var(--space-3);
+  text-align: left;
+}
+
+.due-now-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.due-now ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.due-now li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.due-now li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.due-now-text {
+  display: grid;
+  min-width: 0;
+}
+
+.due-now-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.due-now-detail {
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+
+.due-now .button-secondary {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+}
+
 /* Overdue: a quiet note in the top card, one per expense whose date has passed. */
 .overdue-notes {
   display: grid;

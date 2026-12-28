@@ -56,6 +56,8 @@ export function ThisMonth({
         <p className="eyebrow">This month</p>
         <h1 className="this-month-title">Nothing to set aside</h1>
         <p className="goal-detail">Add an expense you know is coming to see your monthly amount.</p>
+        {/* Nothing to save for can still mean something to pay. */}
+        {children}
         {addButton}
       </section>
     );

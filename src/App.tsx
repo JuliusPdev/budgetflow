@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AddExpenseDialog } from './components/AddExpenseDialog';
 import { Backup } from './components/Backup';
+import { DueNow } from './components/DueNow';
 import { EmptyStart, ExampleBanner } from './components/ExampleNotice';
 import { ExpenseList, NEW_EXPENSE } from './components/ExpenseList';
 import { LedgerColumns, LedgerTimeline } from './components/Ledger';
@@ -18,6 +19,7 @@ import { withShares } from './engine/pot';
 import { previewDone, previewPayment, type PaymentPreview } from './engine/paymentPreview';
 import { addUpParts, coverPaidFirst, finishSplit, fromSpendingById, paidCentsById, progressById, ticksToPayments, withPayments, type ExtraFrom } from './engine/payments';
 import { potCents } from './engine/savingsLog';
+import { dueBeforeNextPaycheck } from './engine/dueNow';
 import { periodStatus, shareByRule } from './engine/period';
 import { currentPeriod } from './engine/paychecks';
 import { DEFAULT_PAYDAY, paycheckDates, periodMonth, planningView } from './engine/timing';
@@ -505,6 +507,23 @@ export default function App() {
                       onMove={(id, due) => updateEnvelope(id, due.dueDate === undefined ? { dueMonth: due.dueMonth } : due)}
                     />
                   )}
+                  {!showingExample && (
+                    <DueNow
+                      due={dueBeforeNextPaycheck(savedEnvelopes, progress, today, period.nextExpected)}
+                      today={today}
+                      title={!hasPayday ? 'Due this month' : period.nextIsDue ? 'Due now' : `Due before ${formatDayShort(period.nextExpected)}`}
+                      onPay={openPay}
+                    />
+                  )}
+                  {/* On the phone the list with its own Undo is on another page, so it belongs next to the button you tapped. */}
+                  {isPhone && lastUndo !== null && (
+                    <p className="undo-bar" role="status">
+                      <span>{lastUndo.text}</span>
+                      <button type="button" className="button-text" onClick={lastUndo.onUndo}>
+                        Undo
+                      </button>
+                    </p>
+                  )}
                 </ThisMonth>
               )}
             </div>
@@ -533,18 +552,7 @@ export default function App() {
               </PotBox>
             )}
             {isPhone && !showingExample && !listIsEmpty && (
-              <div>
-                {/* An overdue expense can be finished from the card above; its Undo belongs in sight. */}
-                {lastUndo !== null && (
-                  <p className="undo-bar" role="status">
-                    <span>{lastUndo.text}</span>
-                    <button type="button" className="button-text" onClick={lastUndo.onUndo}>
-                      Undo
-                    </button>
-                  </p>
-                )}
-                <ExpensesBox overview={expensesOverview(savedEnvelopes, progress)} today={today} onOpen={expensesPage.open} />
-              </div>
+              <ExpensesBox overview={expensesOverview(savedEnvelopes, progress)} today={today} onOpen={expensesPage.open} />
             )}
           </div>
 
