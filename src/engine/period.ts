@@ -28,6 +28,8 @@ export interface PeriodStatus {
   rule: SharingRule;
   /** Where plan-following sharing starts counting from. */
   origin: Month;
+  /** The pot when the period started; what came in since is shared by the period's own split. */
+  startPotCents: Cents;
 }
 
 /** Plans asking the same per paycheck, allowing a cent of rounding. */
@@ -90,17 +92,48 @@ export function periodStatus(expenses: Expense[], log: LogEntry[], month: Month,
       ? startPlan
       : [thisPeriod, ...laterWithoutThisPeriodsBills(planByRule(expenses, endPotCents, origin, addMonths(month, 1)).plan, thisPeriod)];
   const aheadCents = Math.max(0, potNowCents - targetCents);
-  return { plan, plannedCents, movements: periodMovements(log, month, periodStart), openCents, aheadCents, rule, origin };
+  return { plan, plannedCents, movements: periodMovements(log, month, periodStart), openCents, aheadCents, rule, origin, startPotCents: startPot };
 }
 
-/** The pot shared by this period's rule — what the bars and "in the pot" show. */
+/**
+ * What the bars and "in the pot" show: the pot at the period's start shared by
+ * this period's rule, plus what you put in since, shared the way the period's
+ * plan splits it. Sharing the whole pot afresh instead would let the closest
+ * deadline swallow money the card says is for another expense.
+ */
 export function shareByRule(
-  status: Pick<PeriodStatus, 'rule' | 'origin'>,
+  status: Pick<PeriodStatus, 'rule' | 'origin' | 'startPotCents' | 'plan' | 'plannedCents'>,
   potNowCents: Cents,
   expenses: Expense[],
   month: Month,
 ): PotShares {
-  return status.rule === 'plan'
-    ? sharePotByPlan(potNowCents, expenses, status.origin, month)
-    : sharePot(potNowCents, expenses, month);
+  const shareAll = (potCents: Cents) =>
+    status.rule === 'plan' ? sharePotByPlan(potCents, expenses, status.origin, month) : sharePot(potCents, expenses, month);
+
+  const start = shareAll(status.startPotCents);
+  const addedCents = potNowCents - status.startPotCents;
+  // More went out than in, or the pot has to be refilled first: there is no
+  // new money to follow the split.
+  if (addedCents <= 0 || status.plannedCents === 0 || start.shortfallCents > 0) return shareAll(potNowCents);
+
+  const shares = { ...start.shares };
+  let left = addedCents + start.extraCents;
+  const targets = new Map(expenses.map((expense) => [expense.id, expense.targetCents]));
+  const give = (id: string, cents: Cents) => {
+    const amount = Math.max(0, Math.min(cents, left, (targets.get(id) ?? 0) - (shares[id] ?? 0)));
+    shares[id] = (shares[id] ?? 0) + amount;
+    left -= amount;
+  };
+
+  // Only part of the period's amount is in: every expense gets the same part of its share.
+  const followingCents = Math.min(addedCents, status.plannedCents);
+  const split = Object.entries(status.plan[0].byEnvelope);
+  for (const [id, cents] of split) give(id, Math.floor((followingCents * cents) / status.plannedCents));
+
+  // Cents lost to rounding down, and money beyond the plan: closest deadline first.
+  const closestFirst = expenses
+    .filter((expense) => expense.id in start.shares)
+    .sort((a, b) => a.dueMonth.localeCompare(b.dueMonth) || (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || a.id.localeCompare(b.id));
+  for (const expense of closestFirst) give(expense.id, expense.targetCents);
+  return { shares, extraCents: left, shortfallCents: 0 };
 }

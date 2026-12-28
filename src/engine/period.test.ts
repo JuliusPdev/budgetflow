@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { periodStatus } from './period';
+import { periodStatus, shareByRule } from './period';
 import type { Expense, LogEntry } from './types';
 
 // The situation from our conversation, with made-up amounts: €1,120 of expenses
@@ -109,5 +109,54 @@ describe('how the pot is shared', () => {
     const december = periodStatus(expenses, [short], '2026-12', '2026-12-21');
     expect(december.rule).toBe('closest');
     expect(december.plan.map((month) => month.totalCents)).toEqual([42_000, 30_000, 30_000]);
+  });
+});
+
+describe('the bars during a period', () => {
+  // Someone who did exactly what was asked in October and November (€120 each),
+  // then in December raised the trip and added a phone and a scooter.
+  const DECEMBER = '2026-12';
+  const DECEMBER_START = '2026-12-22';
+  const grown: Expense[] = [
+    { id: 'trip', name: 'Trip', targetCents: 100_000, dueMonth: '2027-01' },
+    { id: 'phone', name: 'Phone', targetCents: 59_900, dueMonth: '2027-03' },
+    { id: 'scooter', name: 'Scooter', targetCents: 22_100, dueMonth: '2027-03' },
+  ];
+  const earlier: LogEntry[] = ['2026-10', '2026-11'].map((month) => ({
+    id: month,
+    kind: 'set-aside',
+    date: `${month}-25`,
+    month,
+    amountCents: 12_000,
+  }));
+  const setAside = (amountCents: number): LogEntry => ({ id: 'dec', kind: 'set-aside', date: '2026-12-22', month: DECEMBER, amountCents });
+
+  function sharesAfter(...log: LogEntry[]) {
+    const all = [...earlier, ...log];
+    const status = periodStatus(grown, all, DECEMBER, DECEMBER_START);
+    const pot = all.reduce((sum, entry) => sum + (entry.kind === 'withdrawal' ? -entry.amountCents : (entry.amountCents ?? 0)), 0);
+    return { status, ...shareByRule(status, pot, grown, DECEMBER) };
+  }
+
+  it('grow by the split the card shows, also when the closest deadlines come first', () => {
+    const { status, shares, extraCents } = sharesAfter(setAside(39_500));
+    expect(status.rule).toBe('closest');
+    expect(status.openCents).toBe(0);
+    expect(status.plan[0].byEnvelope).toEqual({ trip: 38_000, phone: 1_500 });
+    expect(shares).toEqual({ trip: 62_000, phone: 1_500, scooter: 0 });
+    expect(extraCents).toBe(0);
+  });
+
+  it('grow in proportion when only part is set aside', () => {
+    expect(sharesAfter(setAside(7_900)).shares).toEqual({ trip: 31_600, phone: 300, scooter: 0 });
+  });
+
+  it('give money beyond the plan to the closest deadline', () => {
+    expect(sharesAfter(setAside(49_500)).shares).toEqual({ trip: 72_000, phone: 1_500, scooter: 0 });
+  });
+
+  it('never share out more than the pot holds after taking money out', () => {
+    const out: LogEntry = { id: 'out', kind: 'withdrawal', date: '2026-12-23', month: DECEMBER, amountCents: 10_000, reason: 'other' };
+    expect(sharesAfter(out).shares).toEqual({ trip: 14_000, phone: 0, scooter: 0 });
   });
 });

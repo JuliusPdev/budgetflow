@@ -434,7 +434,6 @@ export default function App() {
                   envelopes={shownEnvelopes}
                   progress={progress}
                   isExample={showingExample}
-                  closestFirst={status.rule === 'closest'}
                   paycheckLabel={paycheckLabel}
                   today={dayOfDate(new Date())}
                   stillOpenCents={showingExample ? undefined : status.openCents}
