@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef } from 'react';
-import type { ExpensePreview } from '../engine/expensePreview';
+import type { DraftImpact } from '../engine/freeImpact';
 import type { ExpenseFields, Month } from '../engine/types';
 import { ExpenseForm } from './ExpenseForm';
 
 interface AddExpenseDialogProps {
   payday: number;
-  previewFor: (fields: ExpenseFields) => ExpensePreview;
+  previewFor: (fields: ExpenseFields) => DraftImpact;
   paycheckLabel: (month: Month) => string;
   onAdd: (fields: ExpenseFields) => void;
   onClose: () => void;

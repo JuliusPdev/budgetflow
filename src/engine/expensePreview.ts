@@ -16,6 +16,9 @@ export interface ExpensePreview {
   laterChanges: PaycheckChange[];
   /** The draft's own share of each paycheck, in order. */
   ownShares: { month: Month; cents: Cents }[];
+  /** The whole savings plan without and with the draft, for what's left free. */
+  planBefore: MonthPlan[];
+  planAfter: MonthPlan[];
 }
 
 /**
@@ -49,6 +52,8 @@ export function previewExpense(
     openAfterCents: after.openCents,
     laterChanges: laterChangesBetween(before.plan, after.plan, currentPaycheck),
     ownShares,
+    planBefore: before.plan,
+    planAfter: after.plan,
   };
 }
 

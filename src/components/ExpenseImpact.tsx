@@ -1,11 +1,11 @@
-import type { ExpensePreview } from '../engine/expensePreview';
+import type { DraftImpact, FreeImpact } from '../engine/freeImpact';
 import { groupChanges } from '../engine/takeOut';
 import type { Cents, Month } from '../engine/types';
 import { formatEuros } from '../utils/format';
 
 interface ExpenseImpactProps {
   /** Missing until the form has a name, an amount and a due date. */
-  preview: ExpensePreview | null;
+  preview: DraftImpact | null;
   /** How a paycheck is named, e.g. "21 Dec". */
   paycheckLabel: (month: Month) => string;
   /** "paycheck" with a payday set, "month" without. */
@@ -35,7 +35,7 @@ export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = fals
     );
   }
 
-  const { openBeforeCents, openAfterCents, laterChanges, ownShares } = preview;
+  const { openBeforeCents, openAfterCents, laterChanges, ownShares, thatPaycheck } = preview;
   const ownTotal = ownShares.reduce((sum, share) => sum + share.cents, 0);
   const evenShares = ownShares.every((share) => Math.abs(share.cents - ownShares[0].cents) <= 100);
   const first = ownShares[0];
@@ -47,9 +47,11 @@ export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = fals
     <section className="cost-preview expense-impact" aria-live="polite">
       <p className="cost-title">What it changes</p>
 
+      {thatPaycheck !== null && <ThatPaycheck impact={thatPaycheck} label={paycheckLabel(thatPaycheck.paycheck)} unit={unit} />}
+
       {nothingChanges ? (
         <p className="cost-notes">
-          {notSavedFor ? "It isn't saved for, so your plan doesn't change." : "Your pot already covers it. Your plan doesn't change."}
+          {notSavedFor ? "It isn't saved for, so what you put aside doesn't change." : "Your pot already covers it. What you put aside doesn't change."}
         </p>
       ) : (
         <>
@@ -96,5 +98,51 @@ export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = fals
         </p>
       )}
     </section>
+  );
+}
+
+function freeText(cents: Cents): string {
+  return cents < 0 ? `−${formatEuros(-cents)}` : formatEuros(cents);
+}
+
+function moreOrLess(changeCents: Cents): string {
+  return `${formatEuros(Math.abs(changeCents))} ${changeCents > 0 ? 'more' : 'less'}`;
+}
+
+/** What's free to spend in the paycheck you buy it with, without and with this expense. */
+function ThatPaycheck({ impact, label, unit }: { impact: FreeImpact; label: string; unit: 'paycheck' | 'month' }) {
+  const { free, fromPayChangeCents, putAsideChangeCents } = impact;
+  const name = unit === 'paycheck' ? `${label} paycheck` : label;
+  if (free === undefined) {
+    return <p className="cost-notes">Enter your usual pay in Settings to see what's left free in the {name}.</p>;
+  }
+  const { beforeCents, afterCents } = free;
+  const isOver = afterCents < 0;
+  // Said apart, or the change looks bigger or smaller than what you typed.
+  const reasons = [
+    ...(fromPayChangeCents === 0 ? [] : [`${moreOrLess(fromPayChangeCents)} paid straight from it`]),
+    ...(putAsideChangeCents === 0 ? [] : [`${moreOrLess(putAsideChangeCents)} put aside`]),
+  ];
+  return (
+    <div className="cost-free">
+      <p className="cost-row">
+        <span>Free to spend, {name}</span>
+        <span className="figures">
+          {beforeCents === afterCents ? (
+            <>{freeText(afterCents)} · no change</>
+          ) : (
+            <>
+              <span className="cost-before">{freeText(beforeCents)}</span>
+              {' → '}
+              <strong className={isOver ? 'cost-warning' : undefined}>
+                {freeText(afterCents)}
+                {isOver && ' over'}
+              </strong>
+            </>
+          )}
+        </span>
+      </p>
+      {reasons.length > 0 && <p className="cost-notes">{reasons.join(', ')}.</p>}
+    </div>
   );
 }

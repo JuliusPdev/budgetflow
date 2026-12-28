@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { DEFAULT_PAYDAY, fundingMonth, paycheckDates } from '../engine/timing';
-import type { ExpensePreview } from '../engine/expensePreview';
+import type { DraftImpact } from '../engine/freeImpact';
 import type { Cents, ExpenseFields, Month } from '../engine/types';
 import { formatDayShort, formatEuros } from '../utils/format';
 import {
@@ -26,7 +26,7 @@ interface ExpenseFormProps {
   onSave: (fields: ExpenseFields) => void;
   onCancel: () => void;
   /** What saving these fields would change; shown live while you type. */
-  previewFor?: (fields: ExpenseFields) => ExpensePreview;
+  previewFor?: (fields: ExpenseFields) => DraftImpact;
   /** How a paycheck is named in the preview, e.g. "21 Dec". */
   paycheckLabel?: (month: Month) => string;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ExpensePreview } from '../engine/expensePreview';
+import type { DraftImpact } from '../engine/freeImpact';
 import type { ExpenseProgress } from '../engine/payments';
 import type { Day, Expense, ExpenseFields, Month } from '../engine/types';
 import type { YearBudget } from '../engine/yearBudget';
@@ -31,7 +31,7 @@ interface ExpensesPageProps {
   /** The expense being edited, if any. */
   editing: string | null;
   onEditingChange: (id: string | null) => void;
-  previewFor: (fields: ExpenseFields, replaceId: string) => ExpensePreview;
+  previewFor: (fields: ExpenseFields, replaceId: string) => DraftImpact;
   paycheckLabel: (month: Month) => string;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { ExpensePreview } from '../engine/expensePreview';
+import type { DraftImpact } from '../engine/freeImpact';
 import type { FillUpView } from '../engine/fillUp';
 import type { FreeBudgetRow } from '../engine/freeBudget';
 import { leftToPay } from '../engine/paySplit';
@@ -32,7 +32,7 @@ interface ExpenseListProps {
   openForm: string | null;
   onOpenFormChange: (formKey: string | null) => void;
   /** What saving an edit would change: the draft replaces the expense with this id. */
-  previewFor?: (fields: ExpenseFields, replaceId: string) => ExpensePreview;
+  previewFor?: (fields: ExpenseFields, replaceId: string) => DraftImpact;
   /** How a paycheck is named in the preview, e.g. "21 Dec". */
   paycheckLabel?: (month: Month) => string;
   /** How each expense fills up on one time axis; missing for example data. */

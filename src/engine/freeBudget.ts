@@ -47,6 +47,8 @@ export interface FreeBudgetInput {
   payday: number;
   /** The paycheck you're living on: the forecast starts here. */
   currentPaycheck: Month;
+  /** Go on at least up to this paycheck, even if nothing is planned that far. */
+  upTo?: Month;
 }
 
 /** What an expense paid from a paycheck costs it: the real cost once it's done. */
@@ -67,6 +69,7 @@ export function freeBudget({
   usualPayCents,
   payday,
   currentPaycheck,
+  upTo,
 }: FreeBudgetInput): FreeBudgetRow[] {
   const putAside = new Map(plan.map((monthPlan) => [monthPlan.month, monthPlan.totalCents]));
   const fromPay = new Map<Month, FromPayItem[]>();
@@ -77,9 +80,9 @@ export function freeBudget({
   }
   const lastPaycheck = [...putAside.keys(), ...fromPay.keys()].reduce(
     (latest, month) => (month > latest ? month : latest),
-    currentPaycheck,
+    upTo ?? currentPaycheck,
   );
-  if (putAside.size === 0 && fromPay.size === 0) return [];
+  if (putAside.size === 0 && fromPay.size === 0 && upTo === undefined) return [];
 
   const fixedCents = fixedCosts.reduce((sum, cost) => sum + cost.amountCents, 0);
   const realPay = new Map(

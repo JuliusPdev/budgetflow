@@ -2091,6 +2091,11 @@ ol {
   border-bottom: 1px dashed var(--line);
 }
 
+.cost-free {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .cost-before {
   color: var(--dim);
   text-decoration: line-through;

@@ -9,7 +9,7 @@ import { SyncPanel } from './components/SyncPanel';
 import { ThisMonth } from './components/ThisMonth';
 import { dayBefore, dayOfDate, monthOfDate } from './engine/months';
 import { buildColumns } from './engine/columns';
-import { previewExpense, type ExpensePreview } from './engine/expensePreview';
+import { previewExpense } from './engine/expensePreview';
 import { buildFillUpView } from './engine/fillUp';
 import { freeBudget } from './engine/freeBudget';
 import { doneMarks } from './engine/timeline';
@@ -22,6 +22,7 @@ import { potCents } from './engine/savingsLog';
 import { dueBeforeNextPaycheck } from './engine/dueNow';
 import { paycheckShares, stillFromPaycheck } from './engine/paycheckShares';
 import { leftToPay } from './engine/paySplit';
+import { freeImpact, type DraftImpact } from './engine/freeImpact';
 import { isSavedFor } from './engine/undated';
 import { yearBudgets } from './engine/yearBudget';
 import { periodStatus, shareByRule } from './engine/period';
@@ -264,10 +265,10 @@ export default function App() {
     () => planningView(savedEnvelopes.filter(isSavedFor), settings.payday),
     [savedEnvelopes, settings.payday],
   );
-  function previewFor(fields: ExpenseFields, replaceId?: string): ExpensePreview {
+  function previewFor(fields: ExpenseFields, replaceId?: string): DraftImpact {
     // Not saved for: nothing joins the plan (an edit may take something out).
     const draft = !isSavedFor(fields) ? [] : planningView([{ ...fields, id: replaceId ?? 'new-expense' }], settings.payday);
-    return previewExpense(
+    const preview = previewExpense(
       withPayments(ownPlanning, log, settings.payday),
       log,
       currentPaycheck,
@@ -275,6 +276,17 @@ export default function App() {
       withPayments(draft, log, settings.payday),
       replaceId,
     );
+    // And what it leaves free in the paycheck you buy it with.
+    const drafted: Expense = { ...fields, id: replaceId ?? 'new-expense' };
+    const others = savedEnvelopes.filter((expense) => expense.id !== replaceId);
+    const thatPaycheck = freeImpact(
+      drafted,
+      preview,
+      paycheckShares(savedEnvelopes, log),
+      paycheckShares([...others, drafted], log),
+      { fixedCosts: settings.fixedCosts ?? [], log, usualPayCents: settings.usualPayCents, payday: settings.payday, currentPaycheck },
+    );
+    return { ...preview, thatPaycheck };
   }
 
   // Which expense the Pay window is open for, if any, and whether it starts as finished.
