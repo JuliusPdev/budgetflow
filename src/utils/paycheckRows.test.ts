@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FreeBudgetRow } from '../engine/freeBudget';
-import { paycheckRows } from './paycheckRows';
+import type { Expense } from '../engine/types';
+import { lastDuePaycheck, paidWith, paycheckRows } from './paycheckRows';
 
 // Made-up: €2,500 pay, €1,800 fixed costs, payday on the 23rd.
 function row(paycheck: string, putAsideCents: number, fromPayCents = 0): FreeBudgetRow {
@@ -9,7 +10,7 @@ function row(paycheck: string, putAsideCents: number, fromPayCents = 0): FreeBud
 }
 const free = [row('2026-12', 24_000), row('2027-01', 24_000, 9_000), row('2027-02', 0, 90_000)];
 const plan = [{ month: '2026-12', totalCents: 24_000, byEnvelope: { gift: 4_000, trip: 20_000, laptop: 0 }, billsOut: {} }];
-const input = { free, plan, nameOf: (id: string) => id, payday: 23 };
+const input = { free, plan, nameOf: (id: string) => id, payday: 23, expenses: [], progress: {} };
 
 describe('the list of paychecks', () => {
   it('starts with the one you live on, from the day it really arrived', () => {
@@ -37,5 +38,47 @@ describe('the list of paychecks', () => {
     expect(current.bar?.putAside).toBeCloseTo(240 / 700);
     expect(over.bar).toEqual({ putAside: 0, fromPay: 1 });
     expect(paycheckRows({ ...input, free: [{ ...free[0], incomeCents: undefined }] })[0].bar).toBeUndefined();
+  });
+});
+
+function expense(id: string, dueMonth: string, dueDate?: string, extra: Partial<Expense> = {}): Expense {
+  return { id, name: id, targetCents: 60_000, dueMonth, ...(dueDate === undefined ? {} : { dueDate }), ...extra };
+}
+
+describe('what is due in each paycheck', () => {
+  const expenses = [
+    expense('day-before-payday', '2027-01', '2027-01-22'),
+    expense('on-payday', '2027-01', '2027-01-23'),
+    expense('whole-month', '2027-02'),
+    expense('overdue', '2026-11', '2026-11-05', { fromPaycheck: true }),
+    expense('no-date', '2027-12', undefined, { undated: true }),
+    expense('finished', '2027-01', '2027-01-10', { done: { date: '2026-12-27', costCents: 60_000 } }),
+  ];
+
+  it('puts each open expense under the paycheck you live on that day', () => {
+    const rows = paycheckRows({ ...input, expenses });
+    expect(rows.map(({ due }) => due.map(({ expense: { id } }) => id))).toEqual([
+      ['overdue', 'day-before-payday'],
+      ['on-payday', 'whole-month'],
+      [],
+    ]);
+  });
+
+  it("doesn't blame this paycheck for what an earlier one should have paid", () => {
+    expect(paycheckRows({ ...input, expenses })[0].due[0].paidWith).toBe('Straight from your pay');
+  });
+
+  it('reaches the last paycheck with something due, but never ends before now', () => {
+    expect(lastDuePaycheck([...expenses, expense('late', '2027-06')], 23, '2026-12')).toBe('2027-05');
+    expect(lastDuePaycheck([expenses[3]], 23, '2026-12')).toBe('2026-12');
+  });
+
+  it('says which money pays for it', () => {
+    const split = expense('bike', '2027-06', '2027-06-10', { fromPayCents: 20_000 });
+    expect(paidWith(expenses[0], undefined)).toBe('From your pot');
+    expect(paidWith(expense('a', '2027-02', undefined, { fromPaycheck: true }), undefined)).toBe('Straight from this paycheck');
+    expect(paidWith(split, undefined)).toBe('€400 from your pot · €200 from this paycheck');
+    expect(paidWith(split, { paidCents: 10_000, coveredCents: 0 })).toBe('€100 paid · €300 from your pot · €200 from this paycheck');
+    expect(paidWith(split, { paidCents: 60_000, coveredCents: 0, fromSpendingCents: 20_000 })).toBe('Paid in full');
   });
 });

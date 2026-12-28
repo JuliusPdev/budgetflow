@@ -4,6 +4,7 @@ import { Backup } from './components/Backup';
 import { DueNow } from './components/DueNow';
 import { EmptyStart, ExampleBanner } from './components/ExampleNotice';
 import { ExpenseList, NEW_EXPENSE } from './components/ExpenseList';
+import { lastDuePaycheck } from './utils/paycheckRows';
 import { PaycheckList } from './components/PaycheckList';
 import { LedgerColumns, LedgerTimeline } from './components/Ledger';
 import { SyncPanel } from './components/SyncPanel';
@@ -184,8 +185,10 @@ export default function App() {
         usualPayCents: showingExample ? undefined : settings.usualPayCents,
         payday: settings.payday,
         currentPaycheck,
+        // Also when an expense is already covered, so its paycheck still gets a row.
+        upTo: lastDuePaycheck(showingExample ? envelopes : savedEnvelopes, settings.payday, currentPaycheck),
       }),
-    [showingExample, plan, paidFromPaycheck, settings.fixedCosts, log, settings.usualPayCents, settings.payday, currentPaycheck],
+    [showingExample, plan, paidFromPaycheck, settings.fixedCosts, log, settings.usualPayCents, settings.payday, currentPaycheck, envelopes, savedEnvelopes],
   );
   // Split the same way, but by calendar month: the screens show real dates.
   const shownEnvelopes = useMemo(
@@ -250,6 +253,9 @@ export default function App() {
     setHideExamples(hide);
     saveHideExamples(hide);
   }
+
+  // The paycheck's card you paid from, in the phone's Paychecks: far below the top card, so Undo appears there.
+  const [undoCard, setUndoCard] = useState<string | null>(null);
 
   function openAddForm(): void {
     // Opens the add-an-expense dialog in front of the page.
@@ -391,11 +397,17 @@ export default function App() {
   function openPay(id: string): void {
     setPayingFor({ id, startFinished: false });
     setLastAction(null);
+    setUndoCard(null);
+  }
+  function openPayInPaychecks(id: string, card: string): void {
+    openPay(id);
+    setUndoCard(card);
   }
   /** "It's over": the same window, already ticked as finished. */
   function openFinish(id: string): void {
     setPayingFor({ id, startFinished: true });
     setLastAction(null);
+    setUndoCard(null);
   }
   function reopenExpense(id: string): void {
     reopen(id);
@@ -438,6 +450,7 @@ export default function App() {
   const showLanes = !isPhone && layout === 'columns' && !showingExample && fillUpView !== null && savedEnvelopes.length > 0;
 
   const lastUndo = undoBar();
+  const undoInPaychecks = undoCard !== null && lastUndo !== null && isPhone && layout === 'columns' ? { ...lastUndo, card: undoCard } : null;
 
   return (
     <div className="page">
@@ -536,7 +549,7 @@ export default function App() {
                     />
                   )}
                   {/* On the phone the list with its own Undo is on another page, so it belongs next to the button you tapped. */}
-                  {isPhone && lastUndo !== null && (
+                  {isPhone && lastUndo !== null && undoInPaychecks === null && (
                     <p className="undo-bar" role="status">
                       <span>{lastUndo.text}</span>
                       <button type="button" className="button-text" onClick={lastUndo.onUndo}>
@@ -610,11 +623,22 @@ export default function App() {
                   <PaycheckList
                     free={freeRows}
                     plan={shownPlan}
-                    envelopes={shownEnvelopes}
+                    parts={shownEnvelopes}
+                    // All of them: also those the plan doesn't save for.
+                    expenses={showingExample ? envelopes : savedEnvelopes}
+                    progress={progress}
                     payday={settings.payday}
                     currentStart={period.startIsReal ? period.start : undefined}
                     lateSince={lateSince}
+                    today={today}
                     isExample={showingExample}
+                    onPay={openPayInPaychecks}
+                    onUpdate={updateEnvelope}
+                    onRemove={removeEnvelope}
+                    onRestore={restoreEnvelope}
+                    previewFor={previewFor}
+                    paycheckLabel={nameOfPaycheck}
+                    lastAction={undoInPaychecks}
                   />
                 ) : showLanes ? (
                   !showExpensesPage && expenseList(true)

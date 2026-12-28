@@ -2927,7 +2927,6 @@ button.calendar-day,
 }
 
 /* ─── Paychecks on the phone ──────────────────────────────────────────────── */
-.paychecks-head,
 .paycheck-top,
 .paycheck-line,
 .paycheck-parts li {
@@ -2938,14 +2937,13 @@ button.calendar-day,
   margin: 0;
 }
 
-.paychecks-head,
+.paycheck-word,
+.paycheck-due-when,
+.paycheck-due-note,
+.paycheck-due-none,
 .paychecks-legend {
   font-size: 0.8125rem;
   color: var(--dim);
-}
-
-.paychecks-head {
-  margin: var(--space-3) 0 var(--space-2);
 }
 
 .paychecks-card {
@@ -2959,8 +2957,77 @@ button.calendar-day,
   font-variant-numeric: normal;
 }
 
-.paychecks-card details + details {
+.paychecks-card + .paychecks-card {
+  margin-top: 10px;
+}
+
+.paychecks-heading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 1rem;
+}
+
+/* What's due while you live on that paycheck. */
+.paycheck-due {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paycheck-due > li,
+.paycheck-due-none {
+  padding: 0 var(--space-3);
   border-top: 1px solid var(--line);
+}
+
+.paychecks-heading + .paychecks-card li:first-child {
+  border-top: 0;
+}
+
+.paycheck-due-none {
+  margin: 0;
+  padding-block: 10px;
+}
+
+.paycheck-due-row {
+  display: grid;
+  grid-template-columns: 3.1rem minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: baseline;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 11px 0;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+}
+
+.paycheck-due-button {
+  cursor: pointer;
+}
+
+.paycheck-due-name {
+  overflow-wrap: anywhere;
+}
+
+.paycheck-due-note {
+  display: block;
+}
+
+.paycheck-due-overdue {
+  color: var(--terracotta);
+}
+
+.paycheck-due-open {
+  padding: 0 0 var(--space-1) calc(3.1rem + var(--space-2));
+  font-size: 0.8125rem;
+  color: var(--dim);
+}
+
+.paychecks-card .undo-bar {
+  margin: 0 var(--space-3) var(--space-3);
 }
 
 .paychecks-card summary {

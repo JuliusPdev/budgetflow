@@ -6,7 +6,7 @@ import type { YearBudget } from '../engine/yearBudget';
 import { loadExpensesView, saveExpensesView, type ExpensesView } from '../storage/preferences';
 import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, openExpenses, shortDue } from '../utils/expenseOverview';
 import { formatEuros } from '../utils/format';
-import { ExpenseForm } from './ExpenseForm';
+import { ExpenseEditor } from './ExpenseEditor';
 import { DoneRow } from './ExpenseList';
 import { ExpenseActions } from './ExpenseActions';
 import { ExpensesCalendar } from './ExpensesCalendar';
@@ -87,24 +87,16 @@ export function ExpensesPage({
   /** Shown in place of the expense, in the list and in the calendar. */
   function renderForm(expense: Expense) {
     return (
-      <div className="expense-table-form">
-        <ExpenseForm
-          initial={expense}
-          paidCents={progress[expense.id]?.paidCents ?? 0}
-          payday={payday}
-          submitLabel="Save changes"
-          previewFor={(fields) => previewFor(fields, expense.id)}
-          paycheckLabel={paycheckLabel}
-          onSave={(fields) => {
-            onUpdate(expense.id, fields);
-            onEditingChange(null);
-          }}
-          onCancel={() => onEditingChange(null)}
-        />
-        <button type="button" className="button-text button-text--danger expense-table-delete" onClick={() => handleDelete(expense)}>
-          Delete this expense
-        </button>
-      </div>
+      <ExpenseEditor
+        expense={expense}
+        paidCents={progress[expense.id]?.paidCents ?? 0}
+        payday={payday}
+        previewFor={previewFor}
+        paycheckLabel={paycheckLabel}
+        onUpdate={onUpdate}
+        onDelete={handleDelete}
+        onClose={() => onEditingChange(null)}
+      />
     );
   }
 
