@@ -20,6 +20,7 @@ import { previewDone, previewPayment, type PaymentPreview } from './engine/payme
 import { addUpParts, coverPaidFirst, finishSplit, fromSpendingById, paidCentsById, progressById, ticksToPayments, withPayments, type ExtraFrom } from './engine/payments';
 import { potCents } from './engine/savingsLog';
 import { dueBeforeNextPaycheck } from './engine/dueNow';
+import { yearBudgets } from './engine/yearBudget';
 import { periodStatus, shareByRule } from './engine/period';
 import { currentPeriod } from './engine/paychecks';
 import { DEFAULT_PAYDAY, paycheckDates, periodMonth, planningView } from './engine/timing';
@@ -438,6 +439,7 @@ export default function App() {
             <ExpensesPage
               expenses={savedEnvelopes}
               progress={progress}
+              years={yearBudgets(savedEnvelopes, settings.usualPayCents, settings.fixedCosts ?? [])}
               today={today}
               payday={settings.payday}
               onBack={expensesPage.close}

@@ -2,16 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import type { ExpensePreview } from '../engine/expensePreview';
 import type { ExpenseProgress } from '../engine/payments';
 import type { Day, Expense, ExpenseFields, Month } from '../engine/types';
+import type { YearBudget } from '../engine/yearBudget';
 import { loadExpensesView, saveExpensesView, type ExpensesView } from '../storage/preferences';
 import { expenseCalendar, expenseLine, expensesOverview, expenseTable, finishedExpenses, shortDue } from '../utils/expenseOverview';
 import { formatEuros } from '../utils/format';
 import { ExpenseForm } from './ExpenseForm';
 import { DoneRow } from './ExpenseList';
 import { ExpensesCalendar } from './ExpensesCalendar';
+import { YearBudgets } from './YearBudgets';
 
 interface ExpensesPageProps {
   expenses: Expense[];
   progress: Record<string, ExpenseProgress>;
+  /** What each year's expenses add up to, against that year's budget. */
+  years: YearBudget[];
   today: Day;
   payday: number;
   onBack: () => void;
@@ -34,6 +38,7 @@ interface ExpensesPageProps {
 export function ExpensesPage({
   expenses,
   progress,
+  years,
   today,
   payday,
   onBack,
@@ -54,7 +59,7 @@ export function ExpensesPage({
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [view, setView] = useState<ExpensesView>(loadExpensesView);
   const title = useRef<HTMLHeadingElement>(null);
-  const { count, totalCents, coveredCents } = expensesOverview(expenses, progress);
+  const { count, coveredCents } = expensesOverview(expenses, progress);
   const finished = finishedExpenses(expenses);
 
   // A new page: screen readers continue from its title, not from the tapped box.
@@ -113,7 +118,7 @@ export function ExpensesPage({
             Your expenses
           </h1>
           <p className="expenses-page-sum">
-            {count === 0 ? 'Nothing planned right now' : `${formatEuros(totalCents)} in total · ${formatEuros(coveredCents)} covered`}
+            {count === 0 ? 'Nothing planned right now' : `${count} planned · ${formatEuros(coveredCents)} covered`}
           </p>
         </div>
         <button type="button" className="button-primary" onClick={onAdd} aria-label="Add an expense">
@@ -146,6 +151,8 @@ export function ExpensesPage({
           </p>
         )}
       </div>
+
+      {years.length > 0 && <YearBudgets years={years} />}
 
       {count > 0 && (
         <div className="layout-toggle expenses-view-toggle" role="group" aria-label="Show your expenses as">

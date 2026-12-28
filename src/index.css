@@ -2697,6 +2697,54 @@ ol {
   list-style: none;
 }
 
+.year-budgets {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  background: var(--paper-raised);
+  border-radius: var(--radius-card);
+}
+
+.year-budget-label,
+.year-budget-detail {
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+
+.year-budget-amount {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.year-budget-amount span {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.year-budget-bar {
+  height: 8px;
+  margin: var(--space-2) 0;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 4px;
+}
+
+.year-budget-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.year-budget-fill--over {
+  background: var(--terracotta);
+}
+
+.year-budget-detail--over {
+  color: var(--terracotta);
+}
+
 .expenses-view-toggle {
   display: flex;
 }
