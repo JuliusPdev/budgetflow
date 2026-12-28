@@ -2925,3 +2925,139 @@ button.calendar-day,
   font-size: 0.875rem;
   color: var(--dim);
 }
+
+/* ─── Paychecks on the phone ──────────────────────────────────────────────── */
+.paychecks-head,
+.paycheck-top,
+.paycheck-line,
+.paycheck-parts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.paychecks-head,
+.paychecks-legend {
+  font-size: 0.8125rem;
+  color: var(--dim);
+}
+
+.paychecks-head {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.paychecks-card {
+  overflow: hidden;
+  background: var(--paper-raised);
+  border-radius: var(--radius-card);
+}
+
+/* Equal-width figures leave a gap around the comma in €2,500. */
+.paychecks-card .figures {
+  font-variant-numeric: normal;
+}
+
+.paychecks-card details + details {
+  border-top: 1px solid var(--line);
+}
+
+.paychecks-card summary {
+  padding: 14px var(--space-3);
+  list-style: none;
+  cursor: pointer;
+}
+
+.paychecks-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.paychecks-card summary:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -3px;
+  border-radius: var(--radius-card);
+}
+
+.paycheck-free {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.paycheck-free.is-over,
+.paycheck-result.is-over {
+  color: var(--terracotta);
+}
+
+/* What's left of your pay after fixed costs. */
+.paycheck-bar {
+  display: flex;
+  height: 6px;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 3px;
+}
+
+.paycheck-bar .is-aside {
+  background: var(--green);
+}
+
+.paycheck-bar .is-paid {
+  background: var(--terracotta);
+}
+
+.paycheck-sum {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.paycheck-line {
+  padding: 6px 0;
+}
+
+.paycheck-result {
+  margin-top: 6px;
+  padding-top: 10px;
+  font-weight: 700;
+  border-top: 1px solid var(--line);
+}
+
+/* Set in on both sides, so only the big numbers stand under each other. */
+.paycheck-parts {
+  margin: 0 5.5rem 6px 0;
+  padding: 0 0 0 var(--space-3);
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--dim);
+}
+
+.paycheck-parts li {
+  padding: 2px 0;
+}
+
+.paychecks-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+
+.paychecks-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--line);
+  border-radius: 50%;
+}
+
+.paychecks-legend .is-aside::before {
+  background: var(--green);
+}
+
+.paychecks-legend .is-paid::before {
+  background: var(--terracotta);
+}

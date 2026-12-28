@@ -193,8 +193,10 @@ const NOTHING = <span className="lanes-later">—</span>;
  */
 export function LanesHeader({ view, setAsideSoFarCents, openCents, free, payday }: LanesHeaderProps) {
   // A lanes cell knows its first day; the forecast names paychecks by their payday's month.
+  // The current one is always the forecast's first: it may have arrived before the usual payday,
+  // and that day still belongs to the paycheck before.
   const rows = new Map(free.map((row) => [row.paycheck, row]));
-  const rowOf = (span: FillUpPaycheck) => rows.get(paycheckMonthOf(span.from, payday));
+  const rowOf = (span: FillUpPaycheck) => (span.isCurrent ? free[0] : rows.get(paycheckMonthOf(span.from, payday)));
   const hasFromPay = free.some((row) => row.fromPayCents > 0);
   const payKnown = free.some((row) => row.incomeCents !== undefined);
 

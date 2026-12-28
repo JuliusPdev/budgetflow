@@ -4,6 +4,7 @@ import { Backup } from './components/Backup';
 import { DueNow } from './components/DueNow';
 import { EmptyStart, ExampleBanner } from './components/ExampleNotice';
 import { ExpenseList, NEW_EXPENSE } from './components/ExpenseList';
+import { PaycheckList } from './components/PaycheckList';
 import { LedgerColumns, LedgerTimeline } from './components/Ledger';
 import { SyncPanel } from './components/SyncPanel';
 import { ThisMonth } from './components/ThisMonth';
@@ -50,9 +51,7 @@ import { sampleEnvelopes } from './sampleEnvelopes';
 import { createLocalStore } from './storage/envelopeStore';
 import { formatDayShort, formatEuros, formatMonthLong, formatMonthShort, ordinal } from './utils/format';
 import { wholeEuros } from './utils/wholeEuros';
-import { loadHideExamples, saveHideExamples } from './storage/preferences';
-
-type Layout = 'timeline' | 'columns';
+import { loadHideExamples, saveHideExamples, loadComingView, saveComingView, type ComingView } from './storage/preferences';
 
 // Created once, outside App: a new store on every redraw would make the
 // loading reflex think the store changed and reload endlessly.
@@ -173,21 +172,19 @@ export default function App() {
       })),
     [plan, planningExpenses],
   );
-  // What each coming paycheck carries and what's left free: a forecast for the lanes.
-  // Your own numbers only; the examples have no pay or fixed costs.
+  // What each coming paycheck carries and what's left free: a forecast.
+  // The examples have no pay or fixed costs, so they only show what's put aside.
   const freeRows = useMemo(
     () =>
-      showingExample
-        ? []
-        : freeBudget({
-            plan,
-            fromPaycheck: paidFromPaycheck,
-            fixedCosts: settings.fixedCosts ?? [],
-            log,
-            usualPayCents: settings.usualPayCents,
-            payday: settings.payday,
-            currentPaycheck,
-          }),
+      freeBudget({
+        plan,
+        fromPaycheck: paidFromPaycheck,
+        fixedCosts: showingExample ? [] : (settings.fixedCosts ?? []),
+        log: showingExample ? [] : log,
+        usualPayCents: showingExample ? undefined : settings.usualPayCents,
+        payday: settings.payday,
+        currentPaycheck,
+      }),
     [showingExample, plan, paidFromPaycheck, settings.fixedCosts, log, settings.usualPayCents, settings.payday, currentPaycheck],
   );
   // Split the same way, but by calendar month: the screens show real dates.
@@ -238,7 +235,7 @@ export default function App() {
   }, [showingExample, shownPlan, shownEnvelopes, settings.payday, today, period.startIsReal, period.start, finished]);
 
   // The timeline reads well on every screen, so it's the default; columns are a choice.
-  const [layout, setLayout] = useState<Layout>('timeline');
+  const [layout, setLayout] = useState<ComingView>(loadComingView);
 
   // On the phone your expenses have their own page; wider screens show them right here.
   const isPhone = useIsPhone();
@@ -438,7 +435,7 @@ export default function App() {
   }
 
   // The lanes need your own expenses on the plan's ruler; examples keep the plain Columns.
-  const showLanes = layout === 'columns' && !showingExample && fillUpView !== null && savedEnvelopes.length > 0;
+  const showLanes = !isPhone && layout === 'columns' && !showingExample && fillUpView !== null && savedEnvelopes.length > 0;
 
   const lastUndo = undoBar();
 
@@ -593,20 +590,33 @@ export default function App() {
                         key={option}
                         type="button"
                         aria-pressed={layout === option}
-                        onClick={() => setLayout(option)}
+                        onClick={() => {
+                          setLayout(option);
+                          saveComingView(option);
+                        }}
                       >
-                        {option === 'timeline' ? 'Timeline' : 'Columns'}
+                        {option === 'timeline' ? 'Timeline' : isPhone ? 'Paychecks' : 'Columns'}
                       </button>
                     ))}
                   </div>
                 </div>
-                {hasPayday && layout === 'columns' && (
+                {hasPayday && layout === 'columns' && !isPhone && (
                   <p className="field-hint ledger-note">
                     Each column is one paycheck, from payday (around the {ordinal(settings.payday)}) to the next.
                     Money is put aside at its left edge; thin lines show where a month begins.
                   </p>
                 )}
-                {showLanes ? (
+                {isPhone && layout === 'columns' ? (
+                  <PaycheckList
+                    free={freeRows}
+                    plan={shownPlan}
+                    envelopes={shownEnvelopes}
+                    payday={settings.payday}
+                    currentStart={period.startIsReal ? period.start : undefined}
+                    lateSince={lateSince}
+                    isExample={showingExample}
+                  />
+                ) : showLanes ? (
                   !showExpensesPage && expenseList(true)
                 ) : layout === 'columns' ? (
                   <LedgerColumns plan={shownPlan} envelopes={shownEnvelopes} payday={settings.payday} currentStart={period.startIsReal ? period.start : undefined} today={today} done={finished} past={past} lateSince={lateSince} setAsideSoFarCents={showingExample ? undefined : Math.max(0, status.movements.netCents)} />

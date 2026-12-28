@@ -40,3 +40,24 @@ export function saveExpensesView(view: ExpensesView): void {
     // Only a preference: if the browser blocks storage, it simply isn't remembered.
   }
 }
+
+/** How What's coming is shown: day by day, or paycheck by paycheck. */
+export type ComingView = 'timeline' | 'columns';
+
+const COMING_VIEW_KEY = 'budgetflow.comingView';
+
+export function loadComingView(): ComingView {
+  try {
+    return window.localStorage.getItem(COMING_VIEW_KEY) === 'columns' ? 'columns' : 'timeline';
+  } catch {
+    return 'timeline';
+  }
+}
+
+export function saveComingView(view: ComingView): void {
+  try {
+    window.localStorage.setItem(COMING_VIEW_KEY, view);
+  } catch {
+    // Only a preference: if the browser blocks storage, it simply isn't remembered.
+  }
+}
