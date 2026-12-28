@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centsToInputText, draftFrom, parseEurosToCents, validateDraft, type Draft } from './expenseDraft';
+import { centsToInputText, draftFrom, parseEurosToCents, validateDraft, type Draft, splitBoxText } from './expenseDraft';
 
 describe('parseEurosToCents', () => {
   it('reads whole euros, dot or comma decimals, and a euro sign', () => {
@@ -31,7 +31,8 @@ describe('validateDraft', () => {
     dueMonth: '2027-03',
     dueDate: '',
   dueYear: '',
-    payment: 'ahead',
+    splitBox: 'fromPaycheck',
+    splitAmount: '',
   };
 
   it('turns a good draft into clean fields', () => {
@@ -69,7 +70,7 @@ describe('validateDraft', () => {
   });
 
   it('marks an expense paid straight from its paycheck, and keeps it so when edited', () => {
-    const result = validateDraft({ ...good, payment: 'fromPaycheck' });
+    const result = validateDraft({ ...good, splitBox: 'ahead', splitAmount: '0' });
     expect(result.ok && result.fields.fromPaycheck).toBe(true);
     const existing = { name: 'Made-up concert', targetCents: 15_000, dueMonth: '2027-01', dueDate: '2027-01-15', fromPaycheck: true as const };
     expect(validateDraft(draftFrom(existing))).toEqual({ ok: true, fields: existing });
@@ -87,7 +88,7 @@ describe('validateDraft', () => {
   });
 
   it('without a date keeps only the year, and gives it back when edited', () => {
-    const result = validateDraft({ ...good, dueMode: 'year', dueYear: '2027', dueMonth: '2027-03', payment: 'fromPaycheck' });
+    const result = validateDraft({ ...good, dueMode: 'year', dueYear: '2027', dueMonth: '2027-03', splitBox: 'ahead', splitAmount: '0' });
     // Which paycheck pays for it can't be known yet.
     expect(result.ok && [result.fields.dueMonth, result.fields.undated, result.fields.fromPaycheck]).toEqual(['2027-12', true, undefined]);
     if (!result.ok) return;
@@ -97,7 +98,34 @@ describe('validateDraft', () => {
 
   it('switches marks off when an edit is laid over the saved expense', () => {
     const saved = { name: 'Made-up', targetCents: 100, dueMonth: '2027-12', undated: true as const, fromPaycheck: true as const };
-    const edit = validateDraft({ ...good, dueMode: 'month', dueMonth: '2027-05', payment: 'ahead' });
+    const edit = validateDraft({ ...good, dueMode: 'month', dueMonth: '2027-05' });
     expect(edit.ok && { ...saved, ...edit.fields }).toMatchObject({ dueMonth: '2027-05', undated: undefined, fromPaycheck: undefined });
+  });
+});
+
+describe('the two payment boxes', () => {
+  const bike = { ...draftFrom(undefined), name: 'Bike', amount: '600', dueMonth: '2027-06' };
+
+  it('save everything ahead unless you say otherwise', () => {
+    expect([splitBoxText(bike, 'ahead'), splitBoxText(bike, 'fromPaycheck')]).toEqual(['600', '']);
+    const result = validateDraft(bike);
+    expect(result.ok && [result.fields.fromPaycheck, result.fields.fromPayCents]).toEqual([undefined, undefined]);
+  });
+
+  it('fill each other in, whichever one you type in', () => {
+    expect(splitBoxText({ ...bike, splitBox: 'fromPaycheck', splitAmount: '200' }, 'ahead')).toBe('400');
+    const typedAhead = { ...bike, splitBox: 'ahead' as const, splitAmount: '400' };
+    expect(splitBoxText(typedAhead, 'fromPaycheck')).toBe('200');
+    const result = validateDraft(typedAhead);
+    expect(result.ok && result.fields).toMatchObject({ targetCents: 60_000, fromPayCents: 20_000, fromPaycheck: undefined });
+    // Opened again, a new price changes what you save, not what your pay covers.
+    if (result.ok) expect(splitBoxText({ ...draftFrom(result.fields), amount: '700' }, 'ahead')).toBe('500');
+  });
+
+  it('refuse more than the expense costs, and text that is no amount', () => {
+    const tooMuch = validateDraft({ ...bike, splitAmount: '601' });
+    expect(!tooMuch.ok && tooMuch.errors.splitAmount).toMatch(/more than the whole/);
+    const unreadable = validateDraft({ ...bike, splitAmount: 'some' });
+    expect(!unreadable.ok && unreadable.errors.splitAmount).toMatch(/Enter an amount/);
   });
 });

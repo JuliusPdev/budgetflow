@@ -20,6 +20,8 @@ import { previewDone, previewPayment, type PaymentPreview } from './engine/payme
 import { addUpParts, coverPaidFirst, finishSplit, fromSpendingById, paidCentsById, progressById, ticksToPayments, withPayments, type ExtraFrom } from './engine/payments';
 import { potCents } from './engine/savingsLog';
 import { dueBeforeNextPaycheck } from './engine/dueNow';
+import { paycheckShares, stillFromPaycheck } from './engine/paycheckShares';
+import { leftToPay } from './engine/paySplit';
 import { isSavedFor } from './engine/undated';
 import { yearBudgets } from './engine/yearBudget';
 import { periodStatus, shareByRule } from './engine/period';
@@ -133,8 +135,8 @@ export default function App() {
   // straight from a paycheck stay out of both; they only add to that paycheck's load.
   const envelopes = showingExample ? example.expenses : savedEnvelopes.filter(isSavedFor);
   const paidFromPaycheck = useMemo(
-    () => (showingExample ? [] : savedEnvelopes.filter((expense) => expense.fromPaycheck === true && expense.undated !== true)),
-    [showingExample, savedEnvelopes],
+    () => (showingExample ? [] : paycheckShares(savedEnvelopes, log)),
+    [showingExample, savedEnvelopes, log],
   );
   // Your own pot comes from your log.
   const activeLog = showingExample ? example.log : log;
@@ -284,6 +286,12 @@ export default function App() {
     | null
   >(null);
   const payingExpense = savedEnvelopes.find((envelope) => envelope.id === payingFor?.id);
+  /** What's still planned to come straight from your pay, when only a part of it does. */
+  function fromPayLeftOf(expense: Expense): number {
+    if (expense.fromPaycheck === true) return 0;
+    const { paidCents = 0, fromSpendingCents = 0 } = progress[expense.id] ?? {};
+    return leftToPay(expense, paidCents - fromSpendingCents, fromSpendingCents).fromPayCents;
+  }
   /** What a payment towards an expense would change, before saving. */
   function previewPayFor(envelopeId: string, { split, date, targetAfterCents }: PayDetails): PaymentPreview {
     const payment = {
@@ -299,7 +307,7 @@ export default function App() {
   /** What finishing an expense with this total would change, before saving. */
   function previewDoneFor(expense: Expense, costCents: number, date: string, extraFrom: ExtraFrom): PaymentPreview {
     const paidCents = progress[expense.id]?.paidCents ?? 0;
-    const { fromPotCents, fromSpendingCents } = finishSplit(expense.targetCents, paidCents, costCents, extraFrom, expense.fromPaycheck === true ? 0 : pot);
+    const { fromPotCents, fromSpendingCents } = finishSplit(expense.targetCents, paidCents, costCents, extraFrom, expense.fromPaycheck === true ? 0 : pot, fromPayLeftOf(expense));
     const payment =
       fromPotCents + fromSpendingCents > 0
         ? ({ id: 'preview', kind: 'payment', date, envelopeId: expense.id, amountCents: fromPotCents, fromSpendingCents } as const)
@@ -601,7 +609,7 @@ export default function App() {
                     past={past}
                     setAsideSoFarCents={showingExample ? undefined : Math.max(0, status.movements.netCents)}
                     lateSince={lateSince}
-                    fromPay={paidFromPaycheck}
+                    fromPay={showingExample ? [] : stillFromPaycheck(savedEnvelopes, log)}
                   />
                 )}
               </section>
@@ -646,6 +654,7 @@ export default function App() {
               paidCents={progress[payingExpense.id]?.paidCents ?? 0}
               // Paid straight from a paycheck: its money was never in the pot.
               potCents={payingExpense.fromPaycheck === true ? 0 : pot}
+              fromPayLeftCents={fromPayLeftOf(payingExpense)}
               today={today}
               startFinished={payingFor?.startFinished === true}
               previewPay={(details) => previewPayFor(payingExpense.id, details)}
@@ -675,7 +684,7 @@ export default function App() {
               onFinish={({ costCents, date, extraFrom }, note) => {
                 const paidCents = progress[payingExpense.id]?.paidCents ?? 0;
                 const potForIt = payingExpense.fromPaycheck === true ? 0 : pot;
-                finish(payingExpense.id, date, costCents, finishSplit(payingExpense.targetCents, paidCents, costCents, extraFrom, potForIt), note);
+                finish(payingExpense.id, date, costCents, finishSplit(payingExpense.targetCents, paidCents, costCents, extraFrom, potForIt, fromPayLeftOf(payingExpense)), note);
                 setLastAction({ kind: 'done', expenseId: payingExpense.id, name: payingExpense.name });
               }}
               onClose={() => setPayingFor(null)}

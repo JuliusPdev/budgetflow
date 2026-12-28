@@ -61,6 +61,11 @@ export interface Expense {
    */
   fromPaycheck?: true;
   /**
+   * Only a part comes straight from that paycheck; the rest is saved for. Always
+   * less than the full amount: all of it is `fromPaycheck`.
+   */
+  fromPayCents?: Cents;
+  /**
    * No date yet, only a year: `dueMonth` is then that year's December. It counts
    * towards the year's budget, but nothing is saved for it until it gets a date.
    */

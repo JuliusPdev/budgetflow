@@ -4,6 +4,9 @@ import { undatedMonth } from '../engine/undated';
 // The expense form's logic, kept free of React so it can be tested on its own:
 // turning typed text into cents, and checking a draft before it is saved.
 
+/** Saved for over the coming paychecks, or paid straight from the paycheck it falls in. */
+export type SplitBox = 'ahead' | 'fromPaycheck';
+
 /** What the form holds while you type: plain text, exactly as entered. */
 export interface Draft {
   name: string;
@@ -13,15 +16,20 @@ export interface Draft {
   dueMonth: string;
   dueDate: string;
   dueYear: string;
-  /** Saved for over the coming paychecks, or paid straight from the paycheck it falls in. */
-  payment: 'ahead' | 'fromPaycheck';
+  /**
+   * How it's split between saving ahead and the paycheck it falls in: which of
+   * the two boxes you filled in, and with what. The other one is the rest, worked
+   * out, so the two always add up to the full amount.
+   */
+  splitBox: SplitBox;
+  splitAmount: string;
 }
 
 export type DraftField = keyof Draft;
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
 /** Fields in screen order, so the first problem can receive focus. */
-export const DRAFT_FIELD_ORDER: DraftField[] = ['name', 'amount', 'dueMonth', 'dueDate', 'dueYear'];
+export const DRAFT_FIELD_ORDER: DraftField[] = ['name', 'amount', 'dueMonth', 'dueDate', 'dueYear', 'splitAmount'];
 
 const AMOUNT_PATTERN = /^\d+([.,]\d{1,2})?$/;
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -53,7 +61,8 @@ export function draftFrom(existing: ExpenseFields | undefined, defaultYear = '')
       dueMonth: '',
       dueDate: '',
       dueYear: defaultYear,
-      payment: 'ahead',
+      splitBox: 'fromPaycheck',
+      splitAmount: '',
     };
   }
   return {
@@ -64,8 +73,32 @@ export function draftFrom(existing: ExpenseFields | undefined, defaultYear = '')
     dueMonth: existing.undated === true ? '' : existing.dueMonth,
     dueDate: existing.dueDate ?? '',
     dueYear: existing.dueMonth.slice(0, 4),
-    payment: existing.fromPaycheck === true ? 'fromPaycheck' : 'ahead',
+    // Kept as "nothing saved ahead" or "this much from the paycheck", so a new price changes the other box.
+    splitBox: existing.fromPaycheck === true ? 'ahead' : 'fromPaycheck',
+    splitAmount: existing.fromPaycheck === true || existing.fromPayCents === undefined ? '' : centsToInputText(existing.fromPayCents),
   };
+}
+
+/** What's in the box you filled in. Empty means nothing comes from there; null means it can't be read. */
+function typedSplitCents(draft: Draft): Cents | null {
+  return draft.splitAmount.trim() === '' ? 0 : parseEurosToCents(draft.splitAmount);
+}
+
+/** How much comes straight from the paycheck, or null while the boxes don't add up. */
+export function draftFromPayCents(draft: Draft): Cents | null {
+  const targetCents = parseEurosToCents(draft.amount);
+  const typedCents = typedSplitCents(draft);
+  if (targetCents === null || typedCents === null || typedCents > targetCents) return null;
+  return draft.splitBox === 'fromPaycheck' ? typedCents : targetCents - typedCents;
+}
+
+/** The text in one of the two boxes: what you typed, or the rest. */
+export function splitBoxText(draft: Draft, box: SplitBox): string {
+  if (draft.splitBox === box) return draft.splitAmount;
+  const targetCents = parseEurosToCents(draft.amount);
+  const typedCents = typedSplitCents(draft);
+  if (targetCents === null || typedCents === null || typedCents > targetCents) return '';
+  return centsToInputText(targetCents - typedCents);
 }
 
 export type DraftResult = { ok: true; fields: ExpenseFields } | { ok: false; errors: DraftErrors };
@@ -93,7 +126,14 @@ export function validateDraft(draft: Draft): DraftResult {
     errors.dueYear = 'Pick the year';
   }
 
-  if (Object.keys(errors).length > 0 || targetCents === null) {
+  // Without a date there's no paycheck to take a part from.
+  const fromPayCents = draft.dueMode === 'year' ? 0 : draftFromPayCents(draft);
+  if (fromPayCents === null && errors.amount === undefined) {
+    errors.splitAmount =
+      typedSplitCents(draft) === null ? 'Enter an amount like 200 or 199.50' : "That's more than the whole expense costs";
+  }
+
+  if (Object.keys(errors).length > 0 || targetCents === null || fromPayCents === null) {
     return { ok: false, errors };
   }
   return {
@@ -104,9 +144,10 @@ export function validateDraft(draft: Draft): DraftResult {
       // An exact date decides the month; "Month" mode clears any earlier date.
       dueMonth: draft.dueMode === 'date' ? draft.dueDate.slice(0, 7) : draft.dueMode === 'year' ? undatedMonth(draft.dueYear) : draft.dueMonth,
       dueDate: draft.dueMode === 'date' ? draft.dueDate : undefined,
-      // Both always named, even when off: an edit is laid over the saved expense,
+      // All always named, even when off: an edit is laid over the saved expense,
       // so a mark that's merely left out would stay on.
-      fromPaycheck: draft.payment === 'fromPaycheck' && draft.dueMode !== 'year' ? true : undefined,
+      fromPaycheck: fromPayCents === targetCents ? true : undefined,
+      fromPayCents: fromPayCents > 0 && fromPayCents < targetCents ? fromPayCents : undefined,
       undated: draft.dueMode === 'year' ? true : undefined,
     },
   };

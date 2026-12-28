@@ -162,16 +162,16 @@ describe('finishing an expense', () => {
 describe('paying more than planned, or more than the pot holds', () => {
   it('lets the pot pay it all when it holds enough and the extra comes from the pot', () => {
     // €800 planned, €900 guide, €1,000 in the pot.
-    expect(splitPayment(90_000, 80_000, 100_000, 'pot')).toEqual({ fromPotCents: 90_000, fromSpendingCents: 0, extraCents: 10_000, shortCents: 0 });
+    expect(splitPayment(90_000, 80_000, 100_000, 'pot')).toEqual({ fromPotCents: 90_000, fromSpendingCents: 0, extraCents: 10_000, shortCents: 0, fromPayCents: 0 });
   });
 
   it('leaves the extra to your spending money when you say so', () => {
-    expect(splitPayment(90_000, 80_000, 100_000, 'spending')).toEqual({ fromPotCents: 80_000, fromSpendingCents: 10_000, extraCents: 10_000, shortCents: 0 });
+    expect(splitPayment(90_000, 80_000, 100_000, 'spending')).toEqual({ fromPotCents: 80_000, fromSpendingCents: 10_000, extraCents: 10_000, shortCents: 0, fromPayCents: 0 });
   });
 
   it('never takes more than the pot holds', () => {
     // Only €500 in the pot: the other €400 came from somewhere else.
-    expect(splitPayment(90_000, 80_000, 50_000, 'pot')).toEqual({ fromPotCents: 50_000, fromSpendingCents: 40_000, extraCents: 10_000, shortCents: 40_000 });
+    expect(splitPayment(90_000, 80_000, 50_000, 'pot')).toEqual({ fromPotCents: 50_000, fromSpendingCents: 40_000, extraCents: 10_000, shortCents: 40_000, fromPayCents: 0 });
     expect(splitPayment(30_000, 80_000, -5_000, 'pot').fromPotCents).toBe(0);
   });
 

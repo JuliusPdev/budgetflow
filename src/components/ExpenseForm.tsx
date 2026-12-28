@@ -6,6 +6,8 @@ import { formatDayShort, formatEuros } from '../utils/format';
 import {
   DRAFT_FIELD_ORDER,
   draftFrom,
+  draftFromPayCents,
+  splitBoxText,
   validateDraft,
   type Draft,
   type DraftErrors,
@@ -70,6 +72,10 @@ export function ExpenseForm({
   // shows what it would change. Messages only appear when you press save.
   const complete = validateDraft(draft);
   const preview = previewFor !== undefined && complete.ok ? previewFor(complete.fields) : null;
+
+  // How much comes straight from the paycheck; null while the boxes don't add up.
+  const fromPayCents = draft.dueMode === 'year' ? 0 : draftFromPayCents(draft);
+  const isAllFromPay = complete.ok && complete.fields.fromPaycheck === true;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -209,7 +215,8 @@ export function ExpenseForm({
         )}
         {payday !== DEFAULT_PAYDAY && coveringPaycheck() !== null && (
           <p className="field-hint due-paycheck">
-            {draft.payment === 'fromPaycheck' ? 'Paid from the paycheck of' : 'Last set-aside on'} {coveringPaycheck()}
+            {isAllFromPay ? 'Paid from the paycheck of' : 'Last set-aside on'} {coveringPaycheck()}
+            {!isAllFromPay && fromPayCents !== null && fromPayCents > 0 && ', the rest from that same paycheck'}
           </p>
         )}
       </fieldset>
@@ -218,23 +225,38 @@ export function ExpenseForm({
       {draft.dueMode !== 'year' && (
       <fieldset className="field field--wide payment-field">
         <legend>How do you pay for it?</legend>
-        <div className="choice-toggle">
-          {(['ahead', 'fromPaycheck'] as const).map((payment) => (
-            <label key={payment} className="choice">
-              <input
-                type="radio"
-                name={fieldId('payment')}
-                checked={draft.payment === payment}
-                onChange={() => setField('payment', payment)}
-              />
-              <span>{payment === 'ahead' ? 'Save ahead' : 'Pay from that paycheck'}</span>
-            </label>
-          ))}
+        <div className="split-boxes">
+          {(['ahead', 'fromPaycheck'] as const).map((box) => {
+            const isTyped = draft.splitBox === box;
+            const id = isTyped ? fieldId('splitAmount') : `${formId}-split-rest`;
+            return (
+              <div key={box} className="field">
+                <label htmlFor={id}>{box === 'ahead' ? 'Save ahead (€)' : 'From that paycheck (€)'}</label>
+                <input
+                  {...(isTyped ? inputProps('splitAmount') : { id })}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0"
+                  value={splitBoxText(draft, box)}
+                  // The whole number is replaced as you type, no deleting first.
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => {
+                    setField('splitAmount', event.target.value);
+                    setField('splitBox', box);
+                  }}
+                />
+              </div>
+            );
+          })}
         </div>
+        {errorFor('splitAmount')}
         <p className="field-hint">
-          {draft.payment === 'ahead'
-            ? 'BudgetFlow spreads it over your paychecks until it is due.'
-            : "Not saved for: it comes out of that paycheck's pay and leaves your plan as it is."}
+          {fromPayCents === null || fromPayCents === 0
+            ? 'Fill in one box and the other follows. What you save ahead is spread over your paychecks until it is due.'
+            : isAllFromPay
+              ? "Not saved for: it comes out of that paycheck's pay and leaves your plan as it is."
+              : `Your paychecks save up the first part. The other ${formatEuros(fromPayCents)} is less to spend in the paycheck you buy it with.`}
         </p>
       </fieldset>
       )}
@@ -245,7 +267,8 @@ export function ExpenseForm({
             preview={preview}
             paycheckLabel={paycheckLabel}
             unit={payday === DEFAULT_PAYDAY ? 'month' : 'paycheck'}
-            notSavedFor={draft.payment === 'fromPaycheck' || draft.dueMode === 'year'}
+            notSavedFor={isAllFromPay || draft.dueMode === 'year'}
+            fromPayCents={isAllFromPay ? 0 : (fromPayCents ?? 0)}
           />
         </div>
       )}

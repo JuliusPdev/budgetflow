@@ -126,3 +126,9 @@ describe('expenses without a date', () => {
     expect(months.every(({ anyDay, weeks }) => anyDay.length === 0 && weeks.flat().every(({ expenses }) => expenses.length === 0))).toBe(true);
   });
 });
+
+it('says what is saved and what comes from your pay when an expense is split', () => {
+  const bike: Expense = { ...laptop, fromPayCents: 20_000 };
+  expect(expenseLine(bike, undefined, TODAY)).toBe('Apr · €400 to save · €200 from your pay');
+  expect(expenseLine(bike, { paidCents: 0, coveredCents: 40_000 }, TODAY)).toBe('Apr · savings ready · €200 from your pay');
+});

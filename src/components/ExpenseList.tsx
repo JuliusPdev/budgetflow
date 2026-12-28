@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { ExpensePreview } from '../engine/expensePreview';
 import type { FillUpView } from '../engine/fillUp';
 import type { FreeBudgetRow } from '../engine/freeBudget';
+import { leftToPay } from '../engine/paySplit';
 import type { ExpenseProgress } from '../engine/payments';
 import type { Cents, DoneStamp, Expense, ExpenseFields, Month } from '../engine/types';
 import { fundingMonth, DEFAULT_PAYDAY, paycheckDates } from '../engine/timing';
@@ -275,6 +276,8 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
   const fromPaycheck = envelope.fromPaycheck === true;
   // What's paid already; the rest of the text is about what's still to pay.
   const paid = isPaidInFull ? ['paid in full'] : paidCents > 0 ? [`${formatEuros(paidCents)}\u00a0paid`] : [];
+  const { fromPayCents } = leftToPay(envelope, paidCents - spentCents, spentCents);
+  const fromPay = fromPayCents > 0 ? [`${formatEuros(fromPayCents)} from your pay`] : [];
   // With a bar, its dots already show the paydays, so the text stays short.
   const details = envelope.undated === true
     ? [formatEuros(envelope.targetCents), formatDue(envelope), 'not saved for until it has a date']
@@ -292,6 +295,7 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
           `due ${formatDue(envelope)}`,
           ...paid,
           `${formatEuros(bar.inPotCents)}\u00a0in\u00a0pot`,
+          ...fromPay,
         ]
       : [
           formatEuros(envelope.targetCents),
@@ -303,6 +307,7 @@ function ExpenseRow({ envelope, shareCents, paidCents, spentCents, payday, onPay
                 `last set-aside ${formatDayShort(paycheckDates(fundingMonth(envelope, payday), payday).last)}`,
               ]),
           ...(shareCents === undefined || isPaidInFull ? [] : [`${formatEuros(shareCents)} of it in the pot`]),
+          ...fromPay,
         ];
 
   return (

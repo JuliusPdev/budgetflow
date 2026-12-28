@@ -194,10 +194,10 @@ function GoalLine({ envelope, shareCents, targetCents, paidCents, coveredCents }
   const detail = isRefill
     ? 'More went out of your pot than came in. This puts it back first.'
     : isPaidInFull && repayingCents > 0
-      ? `Paid · putting back ${formatEuros(repayingCents)} by ${formatDue(envelope)}`
+      ? `${envelope.fromPayCents === undefined ? 'Paid' : 'Saved part paid'} · putting back ${formatEuros(repayingCents)} by ${formatDue(envelope)}`
       : paidCents > 0
         ? `${formatEuros(coveredCents)} of ${formatEuros(targetCents)} · ${formatEuros(paidCents)} paid · due ${formatDue(envelope)}`
-        : `${formatEuros(coveredCents)} of ${formatEuros(targetCents)} · due ${formatDue(envelope)}`;
+        : `${formatEuros(coveredCents)} of ${formatEuros(targetCents)} · due ${formatDue(envelope)}${envelope.fromPayCents === undefined ? '' : ` · plus ${formatEuros(envelope.fromPayCents)} from your pay`}`;
 
   return (
     <li className={isPaidInFull && repayingCents > 0 ? 'goal goal--repaying' : 'goal'}>

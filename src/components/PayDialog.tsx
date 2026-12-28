@@ -29,6 +29,8 @@ interface PayDialogProps {
   paidCents: Cents;
   /** What's in the pot right now: it can't pay more than that. */
   potCents: Cents;
+  /** The part of what's left that's planned to come straight from your paycheck. */
+  fromPayLeftCents: Cents;
   today: Day;
   /** Opened from "is it over?": then it starts as finished. */
   startFinished: boolean;
@@ -58,6 +60,7 @@ export function PayDialog({
   expense,
   paidCents,
   potCents,
+  fromPayLeftCents,
   today,
   startFinished,
   previewPay,
@@ -102,7 +105,7 @@ export function PayDialog({
   const choice: ExtraFrom = fromPaycheck ? 'spending' : (extraFrom ?? 'pot');
   const isReady = isAmountValid && isValidDay && (!asksExtra || extraFrom !== null);
 
-  const split = isAmountValid ? splitPayment(amountCents, leftCents, potCents, choice) : null;
+  const split = isAmountValid ? splitPayment(amountCents, leftCents, potCents, choice, fromPayLeftCents) : null;
   const payDetails: PayDetails | null =
     split === null
       ? null
@@ -145,9 +148,18 @@ export function PayDialog({
   function summary(shown: PaymentPreview, paid: PaymentSplit, finish: FinishDetails): string {
     if (fromPaycheck) return "It came out of that paycheck's pay: your pot and your plan stay as they are.";
     const parts: string[] = [];
-    parts.push(paid.fromPotCents > 0 ? whoseMoney(shown, name) : 'Nothing comes out of the pot.');
+    if (paid.fromPayCents > 0) {
+      const fromPay = formatEuros(paid.fromPayCents);
+      parts.push(
+        paid.fromPotCents > 0
+          ? `${formatEuros(paid.fromPotCents)} comes from your pot and ${fromPay} from your pay.`
+          : `${fromPay} comes from your pay, nothing from the pot.`,
+      );
+      if (shown.borrowedCents > 0) parts.push(whoseMoney(shown, name));
+    } else parts.push(paid.fromPotCents > 0 ? whoseMoney(shown, name) : 'Nothing comes out of the pot.');
     // Said in the note above already when the pot was short.
-    if (paid.fromSpendingCents > 0 && paid.shortCents === 0) parts.push(`${formatEuros(paid.fromSpendingCents)} counts as paid from your spending money.`);
+    const unplannedCents = paid.fromSpendingCents - paid.fromPayCents;
+    if (unplannedCents > 0 && paid.shortCents === 0) parts.push(`${formatEuros(unplannedCents)} counts as paid from your spending money.`);
     if (!isFinished) {
       if (paid.extraCents > 0 && choice === 'pot') parts.push(`${name} is now planned at ${formatEuros(targetCents + paid.extraCents)}.`);
       parts.push(shown.leftAfterCents === 0 ? `${name} is then fully paid.` : `Still to pay afterwards: ${formatEuros(shown.leftAfterCents)}.`);
@@ -158,7 +170,9 @@ export function PayDialog({
       parts.push(`Nothing was spent: everything put aside for ${name} is free for your other expenses.`);
     } else if (costCents < targetCents) {
       const lessCents = formatEuros(targetCents - costCents);
-      parts.push(`It cost ${lessCents} less than planned, so your plan no longer asks for that ${lessCents}.`);
+      // The saved money goes first, so a lower price first spares your pay.
+      if (fromPayLeftCents > 0) parts.push(`It cost ${lessCents} less than planned, so less comes from your pay.`);
+      else parts.push(`It cost ${lessCents} less than planned, so your plan no longer asks for that ${lessCents}.`);
     } else if (paid.extraCents > 0 && choice === 'pot') {
       parts.push('The extra comes from the pot too, and your plan puts it back.');
     }
@@ -188,7 +202,12 @@ export function PayDialog({
       </div>
       <p className="field-hint">
         {formatEuros(targetCents)} planned · {paidCents === 0 ? 'nothing paid yet' : `${formatEuros(paidCents)} paid so far`}.{' '}
-        {fromPaycheck ? 'Paid from your paycheck, not the pot.' : 'The money comes out of your pot.'}
+        {fromPaycheck ? 'Paid from your paycheck, not the pot.'
+          : fromPayLeftCents === 0
+            ? 'The money comes out of your pot.'
+            : leftCents === fromPayLeftCents
+              ? 'The rest comes from your pay.'
+              : `Your pot pays the first ${formatEuros(leftCents - fromPayLeftCents)}, your pay the other ${formatEuros(fromPayLeftCents)}.`}
       </p>
 
       <form className="pay-form" onSubmit={handleSubmit} noValidate>
@@ -272,10 +291,10 @@ export function PayDialog({
               }}
               potHint={
                 isFinished
-                  ? `It all comes out of the pot; your next ${unit}s put the extra back.`
+                  ? `${fromPayLeftCents > 0 ? 'The extra' : 'It all'} comes out of the pot; your next ${unit}s put the extra back.`
                   : `${name} is then planned at ${formatEuros(targetCents + extraCents)}; your next ${unit}s put the extra back.`
               }
-              spendingHint={leftCents === 0 ? 'The pot pays nothing more.' : `The pot pays only the ${formatEuros(leftCents)} still planned.`}
+              spendingHint={leftCents === fromPayLeftCents ? 'The pot pays nothing more.' : `The pot pays only the ${formatEuros(leftCents - fromPayLeftCents)} still planned.`}
               error={errors.extra}
             />
           )}

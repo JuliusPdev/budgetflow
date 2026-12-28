@@ -36,7 +36,7 @@ describe('due before the next paycheck', () => {
   it('includes ones paid straight from the paycheck, and says what is left to pay', () => {
     const concert = make('concert', '2027-01', '10', { fromPaycheck: true });
     expect(dueBeforeNextPaycheck([concert], { concert: { paidCents: 4_000, coveredCents: 4_000 } }, TODAY, NEXT)).toEqual([
-      { expense: concert, leftCents: 6_000 },
+      { expense: concert, leftCents: 6_000, fromPayCents: 6_000 },
     ]);
   });
 

@@ -1504,6 +1504,21 @@ ol {
   gap: var(--space-4);
 }
 
+/* Save ahead | From that paycheck: side by side, because together they make the whole. */
+.split-boxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  /* On narrow phones a label can take two lines; the boxes still line up. */
+  align-items: end;
+}
+
+/* Text boxes have a width of their own; here they shrink to fit side by side. */
+.split-boxes input {
+  width: 100%;
+  min-width: 0;
+}
+
 .pay-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2222,13 +2237,16 @@ ol {
 
 /* Due timing, settings */
 
-.due-field {
+.due-field,
+.payment-field {
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.due-field legend {
+.due-field legend,
+.payment-field legend {
   margin-bottom: var(--space-1);
   padding: 0;
   font-size: 0.875rem;

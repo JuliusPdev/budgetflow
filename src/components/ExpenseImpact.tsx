@@ -1,6 +1,6 @@
 import type { ExpensePreview } from '../engine/expensePreview';
 import { groupChanges } from '../engine/takeOut';
-import type { Month } from '../engine/types';
+import type { Cents, Month } from '../engine/types';
 import { formatEuros } from '../utils/format';
 
 interface ExpenseImpactProps {
@@ -12,6 +12,8 @@ interface ExpenseImpactProps {
   unit: 'paycheck' | 'month';
   /** Paid straight from a paycheck, or without a date yet: the pot has nothing to do with it. */
   notSavedFor?: boolean;
+  /** The part that comes straight from the paycheck, when the rest is saved for. */
+  fromPayCents?: Cents;
 }
 
 function range(from: string, to: string): string {
@@ -23,7 +25,7 @@ function range(from: string, to: string): string {
  * form: this paycheck, later paychecks, and the expense's own share. Like
  * "What it costs you" when taking money out: nothing changes until you save.
  */
-export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = false }: ExpenseImpactProps) {
+export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = false, fromPayCents = 0 }: ExpenseImpactProps) {
   if (preview === null) {
     return (
       <section className="cost-preview expense-impact" aria-live="polite">
@@ -38,6 +40,7 @@ export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = fals
   const evenShares = ownShares.every((share) => Math.abs(share.cents - ownShares[0].cents) <= 100);
   const first = ownShares[0];
   const last = ownShares[ownShares.length - 1];
+  const savedLabel = fromPayCents > 0 ? 'Saved ahead' : 'This expense';
   const nothingChanges = openBeforeCents === openAfterCents && laterChanges.length === 0;
 
   return (
@@ -86,9 +89,10 @@ export function ExpenseImpact({ preview, paycheckLabel, unit, notSavedFor = fals
 
       {first !== undefined && last !== undefined && (
         <p className="cost-notes">
+          {fromPayCents > 0 && `${formatEuros(fromPayCents)} comes straight from your pay when you buy it. `}
           {evenShares && ownShares.length > 1
-            ? `This expense: ${formatEuros(first.cents)} from each of ${ownShares.length} ${unit}s, ${range(paycheckLabel(first.month), paycheckLabel(last.month))}.`
-            : `This expense: ${formatEuros(ownTotal)} over ${ownShares.length === 1 ? `one ${unit}` : `${ownShares.length} ${unit}s`}, ${range(paycheckLabel(first.month), paycheckLabel(last.month))}.`}
+            ? `${savedLabel}: ${formatEuros(first.cents)} from each of ${ownShares.length} ${unit}s, ${range(paycheckLabel(first.month), paycheckLabel(last.month))}.`
+            : `${savedLabel}: ${formatEuros(ownTotal)} over ${ownShares.length === 1 ? `one ${unit}` : `${ownShares.length} ${unit}s`}, ${range(paycheckLabel(first.month), paycheckLabel(last.month))}.`}
         </p>
       )}
     </section>

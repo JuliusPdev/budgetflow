@@ -1,4 +1,5 @@
 import { isOverdue } from './overdue';
+import { leftToPay } from './paySplit';
 import type { ExpenseProgress } from './payments';
 import type { Cents, Day, Expense } from './types';
 
@@ -7,6 +8,8 @@ export interface DueExpense {
   expense: Expense;
   /** What's still to pay, whether or not the money is in the pot. */
   leftCents: Cents;
+  /** Of that, what comes straight from your pay instead of the pot. */
+  fromPayCents: Cents;
 }
 
 /** The day it counts from: a month on its own can be paid from its 1st. */
@@ -33,7 +36,11 @@ export function dueBeforeNextPaycheck(
       // While a paycheck is late you still live on this one, so today counts too.
       return day < nextPaycheck || day <= today;
     })
-    .map((expense) => ({ expense, leftCents: expense.targetCents - (progress[expense.id]?.paidCents ?? 0) }))
+    .map((expense) => {
+      const { paidCents = 0, fromSpendingCents = 0 } = progress[expense.id] ?? {};
+      const { fromPayCents } = leftToPay(expense, paidCents - fromSpendingCents, fromSpendingCents);
+      return { expense, leftCents: expense.targetCents - paidCents, fromPayCents };
+    })
     .filter(({ leftCents }) => leftCents > 0)
     .sort((a, b) => firstDueDay(a.expense).localeCompare(firstDueDay(b.expense)) || a.expense.name.localeCompare(b.expense.name));
 }

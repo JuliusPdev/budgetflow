@@ -22,14 +22,14 @@ export function DueNow({ due, today, title, onPay }: DueNowProps) {
         {title}
       </h2>
       <ul>
-        {due.map(({ expense, leftCents }) => (
+        {due.map(({ expense, leftCents, fromPayCents }) => (
           <li key={expense.id}>
             <span className="due-now-text">
               <span className="due-now-name">{expense.name}</span>
               <span className="due-now-detail">
                 {expense.dueDate === today ? 'today' : shortDue(expense, today)} · {formatEuros(leftCents)}
                 {leftCents < expense.targetCents ? ' left to pay' : ''}
-                {expense.fromPaycheck === true ? ' from your pay' : ''}
+                {fromPayCents === 0 ? '' : fromPayCents === leftCents ? ' from your pay' : `, ${formatEuros(fromPayCents)} of it from your pay`}
               </span>
             </span>
             <button type="button" className="button-secondary" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>

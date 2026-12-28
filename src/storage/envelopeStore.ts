@@ -62,6 +62,7 @@ export function isExpense(value: unknown): value is Expense {
     (candidate.paidMonth === undefined || isMonth(candidate.paidMonth)) &&
     (candidate.done === undefined || isDoneStamp(candidate.done)) &&
     (candidate.fromPaycheck === undefined || candidate.fromPaycheck === true) &&
+    (candidate.fromPayCents === undefined || isWholeCents(candidate.fromPayCents)) &&
     // Came later (still version 10, so an older open tab reads it as a December
     // expense instead of rejecting everything). It never has an exact day.
     (candidate.undated === undefined || (candidate.undated === true && candidate.dueDate === undefined)) &&
@@ -274,7 +275,7 @@ function isClosedPaycheck(value: unknown): boolean {
 }
 
 function onlyExpenseFields(expense: Expense): Expense {
-  const { id, name, targetCents, dueMonth, dueDate, done, fromPaycheck, undated } = expense;
+  const { id, name, targetCents, dueMonth, dueDate, done, fromPaycheck, fromPayCents, undated } = expense;
   return {
     id,
     name,
@@ -283,6 +284,7 @@ function onlyExpenseFields(expense: Expense): Expense {
     dueDate,
     ...(done === undefined ? {} : { done }),
     ...(fromPaycheck === true ? { fromPaycheck } : {}),
+    ...(fromPayCents === undefined ? {} : { fromPayCents }),
     ...(undated === true ? { undated } : {}),
   };
 }

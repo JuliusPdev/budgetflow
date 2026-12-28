@@ -1,5 +1,6 @@
 import { addMonths, monthRange } from '../engine/months';
 import { isOverdue } from '../engine/overdue';
+import { leftToPay } from '../engine/paySplit';
 import type { ExpenseProgress } from '../engine/payments';
 import { daysInMonth } from '../engine/timing';
 import type { Cents, Day, Expense, Month } from '../engine/types';
@@ -44,12 +45,19 @@ export function expenseLine(expense: Expense, progress: ExpenseProgress | undefi
   if (expense.undated === true) return 'No date yet, so nothing is saved for it';
   if (expense.fromPaycheck === true) return `${due} · from your pay`;
   const paidCents = progress?.paidCents ?? 0;
-  const toGoCents = Math.max(0, expense.targetCents - (progress?.coveredCents ?? 0));
+  const spentCents = progress?.fromSpendingCents ?? 0;
+  const { fromPayCents } = leftToPay(expense, paidCents - spentCents, spentCents);
+  // Only what has to be saved: the paycheck's part never goes into the pot.
+  const toGoCents = Math.max(0, expense.targetCents - fromPayCents - (progress?.coveredCents ?? 0));
   // Paid before the money was there: the plan is putting it back, not saving up.
   if (paidCents >= expense.targetCents) {
     return toGoCents === 0 ? `${due} · paid in full` : `${due} · paid, ${formatEuros(toGoCents)} to put back`;
   }
   const paid = paidCents > 0 ? [`${formatEuros(paidCents)} paid`] : [];
+  if (fromPayCents > 0) {
+    const saving = toGoCents === 0 ? 'savings ready' : `${formatEuros(toGoCents)} to save`;
+    return [due, ...paid, saving, `${formatEuros(fromPayCents)} from your pay`].join(' · ');
+  }
   return [due, ...paid, toGoCents === 0 ? 'fully covered' : `${formatEuros(toGoCents)} to go`].join(' · ');
 }
 

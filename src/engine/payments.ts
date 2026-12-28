@@ -1,3 +1,4 @@
+import { leftToPay } from './paySplit';
 import { paycheckMonthOf } from './timing';
 import type { Cents, Envelope, Expense, LogEntry, PaymentEntry } from './types';
 
@@ -48,7 +49,8 @@ export function ownerOf(expense: Expense): string {
 /**
  * Your expenses as the plan needs them: one paid part per payment, plus the part
  * still to pay (with the expense's own id, so its bar and share stay where they
- * were). A fully paid or done expense has only paid parts.
+ * were). A fully paid or done expense has only paid parts. What comes straight
+ * from a paycheck is left out: the plan only saves for the rest.
  *
  * @param payday decides which paycheck a payment belongs to. Pass 1 (plain
  *   calendar months) for the screens, your payday for planning.
@@ -59,10 +61,10 @@ export function withPayments<T extends Expense>(expenses: T[], log: LogEntry[], 
     const own = payments.filter((payment) => payment.envelopeId === expense.id);
     // A done expense needs nothing more: only its payments may still be put back.
     const isDone = expense.done !== undefined;
-    if (own.length === 0) return isDone ? [] : [expense];
     // Money from spending counts as paid, but only pot money becomes a paid part to put back.
+    const fromPotCents = own.reduce((sum, payment) => sum + payment.amountCents, 0);
     const paidCents = own.reduce((sum, payment) => sum + paymentTotal(payment), 0);
-    const leftCents = expense.targetCents - paidCents;
+    const leftCents = leftToPay(expense, fromPotCents, paidCents - fromPotCents).savedCents;
     const stillToPay: T[] = leftCents > 0 && !isDone ? [{ ...expense, targetCents: leftCents }] : [];
     const paidParts = own.filter((payment) => payment.amountCents > 0).map(
       (payment): T => ({
@@ -188,30 +190,45 @@ export interface PaymentSplit {
   fromSpendingCents: Cents;
   /** The part above what's planned for the expense. */
   extraCents: Cents;
-  /** Of that, the part the pot couldn't pay because it didn't hold enough. */
+  /** The part the pot should have paid but couldn't, because it didn't hold enough. */
   shortCents: Cents;
+  /** The part planned to come straight from your paycheck. */
+  fromPayCents: Cents;
 }
 
 /**
  * Who pays a payment of `amountCents` when `leftCents` is still planned for the
  * expense and the pot holds `potCents`. Above the plan, `extraFrom` decides;
  * the pot never pays more than it holds, so it can't go below zero.
+ *
+ * @param fromPayLeftCents the part of `leftCents` planned to come straight from
+ *   your paycheck. The saved money goes first, your pay covers the rest.
  */
-export function splitPayment(amountCents: Cents, leftCents: Cents, potCents: Cents, extraFrom: ExtraFrom): PaymentSplit {
-  const extraCents = Math.max(0, amountCents - Math.max(0, leftCents));
-  const potShouldPay = extraFrom === 'spending' ? amountCents - extraCents : amountCents;
+export function splitPayment(
+  amountCents: Cents,
+  leftCents: Cents,
+  potCents: Cents,
+  extraFrom: ExtraFrom,
+  fromPayLeftCents: Cents = 0,
+): PaymentSplit {
+  const plannedCents = Math.min(amountCents, Math.max(0, leftCents));
+  const extraCents = amountCents - plannedCents;
+  const fromPayCents = Math.max(0, plannedCents - Math.max(0, leftCents - fromPayLeftCents));
+  const potShouldPay = plannedCents - fromPayCents + (extraFrom === 'pot' ? extraCents : 0);
   const fromPotCents = Math.min(potShouldPay, Math.max(0, potCents));
   return {
     fromPotCents,
     fromSpendingCents: amountCents - fromPotCents,
     extraCents,
     shortCents: potShouldPay - fromPotCents,
+    fromPayCents,
   };
 }
 
 /**
  * Finishing an expense: the last payment, split between the pot (never more
- * than it holds) and your spending money.
+ * than it holds) and your spending money. Like any payment, the saved money goes
+ * first; what's planned to come from your paycheck covers the rest.
  */
 export function finishSplit(
   targetCents: Cents,
@@ -219,8 +236,9 @@ export function finishSplit(
   costCents: Cents,
   extraFrom: ExtraFrom,
   potCents: Cents,
+  fromPayLeftCents: Cents = 0,
 ): { fromPotCents: Cents; fromSpendingCents: Cents } {
   const lastCents = lastPaymentCents(targetCents, paidCents, costCents, extraFrom);
-  const fromPotCents = Math.min(lastCents, Math.max(0, potCents));
+  const { fromPotCents } = splitPayment(lastCents, targetCents - paidCents, potCents, extraFrom, fromPayLeftCents);
   return { fromPotCents, fromSpendingCents: lastCents - fromPotCents };
 }
