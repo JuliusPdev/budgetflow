@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ExpensePreview } from '../engine/expensePreview';
 import type { ExpenseProgress } from '../engine/payments';
-import type { Day, Expense, ExpenseFields, Month } from '../engine/types';
-import { expenseLine, expensesOverview, finishedExpenses, openExpenses } from '../utils/expenseOverview';
+import type { Cents, Day, Expense, ExpenseFields, Month } from '../engine/types';
+import { expenseLine, expensesOverview, expenseTable, finishedExpenses, shortDue } from '../utils/expenseOverview';
 import { formatEuros } from '../utils/format';
 import { ExpenseForm } from './ExpenseForm';
 import { DoneRow } from './ExpenseList';
@@ -28,7 +28,17 @@ interface ExpensesPageProps {
   paycheckLabel: (month: Month) => string;
 }
 
-/** The phone's own page for your expenses: name, amount, when, and what's still missing. */
+/** Table columns are narrow, so no cents there; opening a row or editing shows exact amounts. */
+function inWholeEuros(cents: Cents): string {
+  return formatEuros(Math.round(cents / 100) * 100);
+}
+
+/** Whether opening the row has something to add: payments, where the money comes from, or exact cents. */
+function tellsMore(expense: Expense, progress: ExpenseProgress | undefined): boolean {
+  return expense.fromPaycheck === true || (progress?.paidCents ?? 0) > 0 || expense.targetCents % 100 !== 0;
+}
+
+/** The phone's own page for your expenses: when, what, how much, and what's still missing. */
 export function ExpensesPage({
   expenses,
   progress,
@@ -48,6 +58,8 @@ export function ExpensesPage({
   paycheckLabel,
 }: ExpensesPageProps) {
   const [lastDeleted, setLastDeleted] = useState<{ expense: Expense; index: number } | null>(null);
+  // The row whose Pay and Edit are showing. One at a time keeps the table calm.
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const { count, totalCents, coveredCents } = expensesOverview(expenses, progress);
   const finished = finishedExpenses(expenses);
@@ -108,56 +120,89 @@ export function ExpensesPage({
       </div>
 
       {count > 0 && (
-        <ul className="expense-cards">
-          {openExpenses(expenses).map((expense) =>
-            editing === expense.id ? (
-              <li key={expense.id} className="expense-card expense-card--editing">
-                <ExpenseForm
-                  initial={expense}
-                  paidCents={progress[expense.id]?.paidCents ?? 0}
-                  payday={payday}
-                  submitLabel="Save changes"
-                  previewFor={(fields) => previewFor(fields, expense.id)}
-                  paycheckLabel={paycheckLabel}
-                  onSave={(fields) => {
-                    onUpdate(expense.id, fields);
-                    onEditingChange(null);
-                  }}
-                  onCancel={() => onEditingChange(null)}
-                />
-                <button type="button" className="button-text button-text--danger expense-card-delete" onClick={() => handleDelete(expense)}>
-                  Delete this expense
-                </button>
-              </li>
-            ) : (
-              <li key={expense.id} className="expense-card">
-                <p className="expense-card-top">
-                  <span>{expense.name}</span>
-                  <span>{formatEuros(expense.targetCents)}</span>
-                </p>
-                <div className="expense-card-bottom">
-                  <p className="expense-card-line">{expenseLine(expense, progress[expense.id], today)}</p>
-                  <div className="expense-card-actions">
-                    <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>
-                      Pay
-                    </button>
-                    <button
-                      type="button"
-                      className="button-text"
-                      onClick={() => {
-                        setLastDeleted(null);
-                        onEditingChange(expense.id);
+        <div className="expense-table">
+          {/* The columns' names, for the eye; every row says its own amounts to screen readers. */}
+          <p className="expense-table-row expense-table-head" aria-hidden="true">
+            <span className="expense-table-when">When</span>
+            <span>Expense</span>
+            <span>Amount</span>
+            <span>To go</span>
+          </p>
+          <ul>
+            {expenseTable(expenses, progress, today).map(({ expense, newYear, newMonth, day, isOverdue, toGoCents }) => (
+              <li key={expense.id} className={newMonth === undefined ? undefined : 'expense-table-month'}>
+                {newYear !== undefined && <p className="expense-table-year">{newYear}</p>}
+                {editing === expense.id ? (
+                  <div className="expense-table-form">
+                    <ExpenseForm
+                      initial={expense}
+                      paidCents={progress[expense.id]?.paidCents ?? 0}
+                      payday={payday}
+                      submitLabel="Save changes"
+                      previewFor={(fields) => previewFor(fields, expense.id)}
+                      paycheckLabel={paycheckLabel}
+                      onSave={(fields) => {
+                        onUpdate(expense.id, fields);
+                        onEditingChange(null);
                       }}
-                      aria-label={`Edit ${expense.name}`}
-                    >
-                      Edit
+                      onCancel={() => onEditingChange(null)}
+                    />
+                    <button type="button" className="button-text button-text--danger expense-table-delete" onClick={() => handleDelete(expense)}>
+                      Delete this expense
                     </button>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="expense-table-row expense-table-button"
+                      aria-expanded={openRow === expense.id}
+                      onClick={() => setOpenRow(openRow === expense.id ? null : expense.id)}
+                    >
+                      <span aria-hidden="true">{newMonth}</span>
+                      <span aria-hidden="true">{day}</span>
+                      <span className="expense-table-name">
+                        {expense.name}
+                        <span className="sr-only">, {shortDue(expense, today)}, </span>
+                        {isOverdue && <span className="expense-table-overdue">overdue</span>}
+                      </span>
+                      <span>{inWholeEuros(expense.targetCents)}</span>
+                      <span className="expense-table-to-go">
+                        {toGoCents === undefined ? <span aria-hidden="true">–</span> : inWholeEuros(toGoCents)}
+                        {toGoCents !== undefined && <span className="sr-only"> to go</span>}
+                      </span>
+                    </button>
+                    {openRow === expense.id && (
+                      <div className="expense-table-open">
+                        {tellsMore(expense, progress[expense.id]) && (
+                          <p>
+                            {formatEuros(expense.targetCents)} · {expenseLine(expense, progress[expense.id], today)}
+                          </p>
+                        )}
+                        <div className="expense-table-actions">
+                          <button type="button" className="button-text" onClick={() => onPay(expense.id)} aria-label={`Pay for ${expense.name}`}>
+                            Pay
+                          </button>
+                          <button
+                            type="button"
+                            className="button-text"
+                            onClick={() => {
+                              setLastDeleted(null);
+                              onEditingChange(expense.id);
+                            }}
+                            aria-label={`Edit ${expense.name}`}
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
               </li>
-            ),
-          )}
-        </ul>
+            ))}
+          </ul>
+        </div>
       )}
 
       {finished.length > 0 && (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Expense } from '../engine/types';
-import { expenseLine, expensesOverview, finishedExpenses, openExpenses, shortDue } from './expenseOverview';
+import { expenseLine, expensesOverview, expenseTable, finishedExpenses, openExpenses, shortDue } from './expenseOverview';
 
 const TODAY = '2026-12-28';
 const trip: Expense = { id: 'trip', name: 'Trip', targetCents: 80_000, dueMonth: '2027-01', dueDate: '2027-01-25' };
@@ -50,5 +50,26 @@ describe('the totals', () => {
 
   it('say nothing is next when all is finished', () => {
     expect(expensesOverview([gift], {})).toEqual({ count: 0, totalCents: 0, coveredCents: 0, next: undefined });
+  });
+});
+
+describe('the table', () => {
+  const dentist: Expense = { id: 'dentist', name: 'Dentist', targetCents: 12_000, dueMonth: '2027-01', dueDate: '2027-01-05' };
+  const late: Expense = { id: 'late', name: 'Late', targetCents: 1_000, dueMonth: '2026-12', dueDate: '2026-12-20' };
+
+  it('names each month and new year once', () => {
+    const rows = expenseTable([laptop, trip, dentist, late], {}, TODAY);
+    expect(rows.map(({ expense, newYear, newMonth, day }) => [expense.id, newYear, newMonth, day])).toEqual([
+      ['late', undefined, 'Dec', '20'],
+      ['dentist', '2027', 'Jan', '5'],
+      ['trip', undefined, undefined, '25'],
+      ['laptop', undefined, 'Apr', undefined],
+    ]);
+    expect(rows.map((row) => row.isOverdue)).toEqual([true, false, false, false]);
+  });
+
+  it('says what is to go, except for expenses paid from a paycheck', () => {
+    const rows = expenseTable([trip, concert, gift], { trip: { paidCents: 0, coveredCents: 38_300 } }, TODAY);
+    expect(rows.map((row) => row.toGoCents)).toEqual([undefined, 41_700]);
   });
 });

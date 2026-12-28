@@ -2530,61 +2530,108 @@ ol {
   color: var(--dim);
 }
 
-.expense-cards {
-  margin: 0;
-  padding: 0 var(--space-3);
-  list-style: none;
+.expense-table {
+  padding: 0 12px;
   background: var(--paper-raised);
   border-radius: var(--radius-card);
 }
 
-.expense-card {
-  padding: 12px 0 var(--space-1);
+.expense-table ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.expense-card + .expense-card {
-  border-top: 1px solid var(--line-soft);
-}
-
-.expense-card--editing {
-  padding: var(--space-3) 0;
-}
-
-.expense-card-top {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.expense-card-top > :first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.expense-card-bottom {
-  display: flex;
+/* Fixed widths for all but the name, so the columns line up from row to row. */
+.expense-table-row {
+  display: grid;
+  grid-template-columns: 2.1rem 1.4rem minmax(0, 1fr) 3.75rem 3.75rem;
+  column-gap: 6px;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  width: 100%;
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-align: left;
 }
 
-.expense-card-line {
-  min-width: 0;
-  font-size: 0.875rem;
-  line-height: 1.35;
+.expense-table-row > :nth-last-child(-n + 2) {
+  text-align: right;
+}
+
+.expense-table-head {
+  min-height: 36px;
+  font-size: 0.8125rem;
   color: var(--dim);
 }
 
-.expense-card-actions {
-  display: flex;
-  flex-shrink: 0;
-  margin-right: calc(var(--space-2) * -1);
+.expense-table-when {
+  grid-column: span 2;
 }
 
-.expense-card-delete {
+.expense-table-button {
+  min-height: 48px;
+  padding: 10px 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.expense-table-button > :first-child,
+.expense-table-name {
+  font-weight: 600;
+}
+
+.expense-table-button > :nth-child(2),
+.expense-table-to-go {
+  color: var(--dim);
+}
+
+.expense-table-name {
+  overflow-wrap: anywhere;
+}
+
+.expense-table-overdue {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--terracotta);
+}
+
+/* A line only where a new month starts. */
+.expense-table-month {
+  border-top: 1px solid var(--line);
+}
+
+.expense-table-year {
+  padding-top: 12px;
+  font-size: 0.8125rem;
+  color: var(--dim);
+}
+
+.expense-table-open {
+  padding: 0 0 var(--space-1) calc(3.5rem + 12px);
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+
+.expense-table-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: calc(var(--space-2) * -1);
+}
+
+/* Wide enough for a fingertip, with the word lined up under the name. */
+.expense-table-actions .button-text {
+  min-width: 56px;
+  text-align: left;
+}
+
+.expense-table-form {
+  padding: var(--space-3) 0;
+}
+
+.expense-table-delete {
   margin: var(--space-3) 0 0 calc(var(--space-2) * -1);
 }
 
@@ -2599,9 +2646,4 @@ ol {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* "Pay" and "Edit" are short words: keep them wide enough for a fingertip. */
-.expense-card-actions .button-text {
-  min-width: 44px;
 }
